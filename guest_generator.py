@@ -70,7 +70,7 @@ class Config:
 
     BRAND = "Ꭺɪᴍʙᴏᴛ"
     PASSWORD_PREFIX = "AIMBOT"
-    NICK_PREFIX = "Ⱥɪm፝֟"
+    NICK_PREFIX = "Ⱥɪϻ"
 
 
 # Regional IP pools for authentic MajorLogin registration
