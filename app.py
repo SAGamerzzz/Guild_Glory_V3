@@ -84,6 +84,7 @@ CLAN_HISTORY_FILE = os.path.join(CURRENT_DIR, "clan_history.json")
 USERS_FILE = os.path.join(CURRENT_DIR, "users.json")
 COUPONS_FILE = os.path.join(CURRENT_DIR, "coupons.json")
 NOTICES_FILE = os.path.join(CURRENT_DIR, "notices.json")
+APP_SETTINGS_FILE = os.path.join(CURRENT_DIR, "app_settings.json")
 TEAMS_DIR = os.path.join(CURRENT_DIR, "teams")
 TEMPLATES_DIR = os.path.join(CURRENT_DIR, "templates")
 ASSETS_DIR = os.path.join(CURRENT_DIR, "assets")
@@ -522,6 +523,41 @@ def _current_user(request):
     if not token or token not in _sessions:
         return None
     return _sessions[token]
+
+
+
+
+def load_app_settings() -> dict:
+    defaults = {"nickname_prefixes": ["AIM", "JXE", "GLY"], "nickname_attempts": 1}
+    try:
+        with open(APP_SETTINGS_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        prefixes = data.get("nickname_prefixes", defaults["nickname_prefixes"])
+        prefixes = [str(x).strip().upper() for x in prefixes[:3]]
+        while len(prefixes) < 3:
+            prefixes.append(defaults["nickname_prefixes"][len(prefixes)])
+        defaults["nickname_prefixes"] = prefixes
+        defaults["nickname_attempts"] = max(1, min(5, int(data.get("nickname_attempts", 1))))
+    except Exception:
+        pass
+    return defaults
+
+
+def save_app_settings(data: dict) -> None:
+    tmp = APP_SETTINGS_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+    os.replace(tmp, APP_SETTINGS_FILE)
+
+
+def _client_ip(request) -> str:
+    # Railway terminates TLS/proxy connections; use the first forwarded address.
+    forwarded = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+    return forwarded or (request.remote or "unknown")
+
+
+def _fingerprint_hash(value: str) -> str:
+    return hashlib.sha256(("guild-glory-device-v1:" + value).encode()).hexdigest()
 
 
 # ==================== TEAMS STORAGE ====================
@@ -2219,12 +2255,17 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
         loop = asyncio.get_running_loop()
 
         # Generate accounts via AccountGenerator in executor (Active mode: Level 2, 48 EXP)
+        cfg = load_app_settings()
+        prefixes = cfg["nickname_prefixes"]
+        attempts_per_prefix = cfg["nickname_attempts"]
         accounts = await loop.run_in_executor(
             None,
             lambda: AccountGenerator.generate_batch(
                 count=count,
                 region=region,
-                prefix="AIM",
+                prefix=prefixes[0],
+                fallback_prefixes=prefixes[1:],
+                attempts_per_prefix=attempts_per_prefix,
                 active_mode=True,
                 callback=_prog
             )
@@ -2686,16 +2727,34 @@ async def api_register(request):
     body = await request.json()
     u = str(body.get("username", "")).strip().lower()
     p = str(body.get("password", "")).strip()
+    tg = str(body.get("telegram_username", "")).strip().lstrip("@")
+    device_id = str(body.get("device_id", "")).strip()
     if not u or len(p) < 4:
         return aiohttp.web.json_response({"ok": False, "error": "Invalid username or password"})
+    if not device_id or len(device_id) < 16 or len(device_id) > 160:
+        return aiohttp.web.json_response({"ok": False, "error": "Device identity missing. Please refresh and try again."})
+    if tg and not re.fullmatch(r"[A-Za-z0-9_]{5,32}", tg):
+        return aiohttp.web.json_response({"ok": False, "error": "Invalid Telegram username"})
     users = load_users()
     if u in users:
         return aiohttp.web.json_response({"ok": False, "error": "Username already exists"})
+    ip_hash = _fingerprint_hash(_client_ip(request))
+    device_hash = _fingerprint_hash(device_id)
+    for existing in users.values():
+        if existing.get("is_admin"):
+            continue
+        if existing.get("signup_ip_hash") == ip_hash:
+            return aiohttp.web.json_response({"ok": False, "error": "An account has already been created from this IP address."})
+        if existing.get("device_hash") == device_hash:
+            return aiohttp.web.json_response({"ok": False, "error": "An account has already been created on this device."})
     users[u] = {
         "password": _hash_password(p),
         "is_admin": False,
         "credits": 20,
         "guilds": [],
+        "telegram_username": tg,
+        "signup_ip_hash": ip_hash,
+        "device_hash": device_hash,
         "created": time.time(),
     }
     save_users(users)
@@ -2738,6 +2797,7 @@ async def api_me(request):
         "is_admin": s.get("is_admin", False),
         "credits": user_rec.get("credits", 0),
         "guilds": user_rec.get("guilds", []),
+        "telegram_username": user_rec.get("telegram_username", ""),
     })
 
 
@@ -3745,6 +3805,17 @@ async def api_admin_settings(request):
             v = max(300, int(body["token_cache_ttl"]))
             br_engine.TOKEN_CACHE_TTL = v
             globals()["TOKEN_CACHE_TTL"] = v
+        if any(k in body for k in ("nickname_prefix_1", "nickname_prefix_2", "nickname_prefix_3", "nickname_attempts")):
+            cfg = load_app_settings()
+            prefixes = [
+                str(body.get("nickname_prefix_1", cfg["nickname_prefixes"][0])).strip().upper(),
+                str(body.get("nickname_prefix_2", cfg["nickname_prefixes"][1])).strip().upper(),
+                str(body.get("nickname_prefix_3", cfg["nickname_prefixes"][2])).strip().upper(),
+            ]
+            if any(not re.fullmatch(r"[A-Z]{3}", x) for x in prefixes) or len(set(prefixes)) != 3:
+                return aiohttp.web.json_response({"ok": False, "error": "All three nickname prefixes must be different and exactly 3 English letters."})
+            cfg = {"nickname_prefixes": prefixes, "nickname_attempts": max(1, min(5, int(body.get("nickname_attempts", cfg["nickname_attempts"]))))}
+            save_app_settings(cfg)
         bot_state.log(
             f"[ADMIN] Engine updated: MaxConc={br_engine.MAX_CONCURRENT_MATCHES}, Idle={br_engine.MATCH_IDLE_TIMEOUT}s, Search={br_engine.MATCH_SEARCH_TIMEOUT}s",
             "info",
@@ -3755,6 +3826,10 @@ async def api_admin_settings(request):
         "match_idle_timeout": float(br_engine.MATCH_IDLE_TIMEOUT),
         "match_search_timeout": float(br_engine.MATCH_SEARCH_TIMEOUT),
         "token_cache_ttl": int(br_engine.TOKEN_CACHE_TTL),
+        "nickname_prefix_1": load_app_settings()["nickname_prefixes"][0],
+        "nickname_prefix_2": load_app_settings()["nickname_prefixes"][1],
+        "nickname_prefix_3": load_app_settings()["nickname_prefixes"][2],
+        "nickname_attempts": load_app_settings()["nickname_attempts"],
     })
 
 
