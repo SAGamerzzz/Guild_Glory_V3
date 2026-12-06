@@ -918,6 +918,8 @@ class AccountGenerator:
         prefix: str = "JXE",
         active_mode: bool = True,
         callback=None,
+        fallback_prefixes: Optional[List[str]] = None,
+        attempts_per_prefix: int = 1,
     ) -> List[Dict[str, Any]]:
         """
         Generate multiple accounts concurrently (Default: 4 accounts, JXE prefix, Active mode).
@@ -935,15 +937,16 @@ class AccountGenerator:
 
         def _worker(idx: int) -> Optional[Dict[str, Any]]:
             _emit(f"[Account {idx}/{count}] Generating guest credentials ({prefix}_)...")
-            acc = cls.create_one(region=region, prefix=prefix, active_mode=active_mode)
-            if acc:
-                _emit(f"[OK] [Account {idx}/{count}] Created: {acc.get('name')} | UID: {acc.get('uid')} | Status: {acc.get('status')}")
-                return acc
-            _emit(f"[WARN] [Account {idx}/{count}] Generation failed, retrying...")
-            retry_acc = cls.create_one(region=region, prefix=prefix, active_mode=active_mode)
-            if retry_acc:
-                _emit(f"[OK] [Account {idx}/{count}] Created: {retry_acc.get('name')} | UID: {retry_acc.get('uid')}")
-                return retry_acc
+            prefix_chain = [prefix] + [str(x).strip().upper() for x in (fallback_prefixes or [])[:2]]
+            for prefix_index, active_prefix in enumerate(prefix_chain, start=1):
+                for attempt in range(max(1, min(5, int(attempts_per_prefix)))):
+                    acc = cls.create_one(region=region, prefix=active_prefix, active_mode=active_mode)
+                    if acc:
+                        _emit(f"[OK] [Account {idx}/{count}] Created with prefix {active_prefix}: {acc.get('name')} | UID: {acc.get('uid')} | Status: {acc.get('status')}")
+                        return acc
+                    _emit(f"[WARN] [Account {idx}/{count}] Prefix {active_prefix} failed (attempt {attempt + 1}).")
+                if prefix_index < len(prefix_chain):
+                    _emit(f"[RETRY] [Account {idx}/{count}] Switching to fallback prefix {prefix_chain[prefix_index]}.")
             return None
 
         max_workers = min(max(1, count), 8)
