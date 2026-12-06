@@ -133,6 +133,9 @@ form .btn#submit-btn{width:100%;min-height:52px;margin-top:10px;border-radius:15
         <div class="field" id="confirm-field"><i class="fa-solid fa-lock"></i>
             <input id="confirm" type="password" placeholder="Confirm Password" autocomplete="off">
         </div>
+        <div class="field" id="telegram-field" style="display:none"><i class="fa-brands fa-telegram"></i>
+            <input id="telegram-username" type="text" placeholder="Telegram Username (without @)" autocomplete="off">
+        </div>
         <div id="err" class="err"></div>
         <button class="btn" type="submit" id="submit-btn">
             <i class="fa-solid fa-right-to-bracket"></i> Sign In
@@ -145,6 +148,17 @@ form .btn#submit-btn{width:100%;min-height:52px;margin-top:10px;border-radius:15
 <script>
 let mode = "login";
 
+function getDeviceId(){
+    let id = localStorage.getItem("guild_glory_device_id");
+    if(!id){
+        const bytes = new Uint8Array(32);
+        crypto.getRandomValues(bytes);
+        id = Array.from(bytes, b => b.toString(16).padStart(2,"0")).join("");
+        localStorage.setItem("guild_glory_device_id", id);
+    }
+    return id;
+}
+
 function switchTab(m, btn){
     mode = m;
     document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
@@ -153,6 +167,7 @@ function switchTab(m, btn){
         ? '<i class="fa-solid fa-right-to-bracket"></i> Sign In'
         : '<i class="fa-solid fa-user-plus"></i> Create Account';
     document.getElementById("confirm-field").style.display = m === "register" ? "block" : "none";
+    document.getElementById("telegram-field").style.display = m === "register" ? "block" : "none";
     document.getElementById("err").innerText = "";
     document.getElementById("confirm").value = "";
 }
@@ -175,7 +190,11 @@ async function submitForm(e){
     try{
         const r = await fetch("/api/auth/" + mode, {
             method:"POST", headers:{"Content-Type":"application/json"},
-            body: JSON.stringify({username, password})
+            body: JSON.stringify({
+                username, password,
+                telegram_username: mode === "register" ? document.getElementById("telegram-username").value.trim() : "",
+                device_id: mode === "register" ? getDeviceId() : ""
+            })
         });
         const d = await r.json();
         if(d.ok){
