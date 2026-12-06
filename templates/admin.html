@@ -362,6 +362,13 @@ button.adm-sm.danger{color:#fca5a5;background:rgba(248,113,113,.1);border-color:
                     <div class="field"><label>Search Timeout (sec)</label><input id="eng-search" type="number" min="15" max="180" value="45"></div>
                     <div class="field"><label>Token Cache TTL (sec)</label><input id="eng-ttl" type="number" min="300" max="43200" value="21600"></div>
                 </div>
+                <div class="eng-grid" style="margin-top:14px">
+                    <div class="field"><label>Nickname Prefix 1 (Primary)</label><input id="nick-p1" type="text" maxlength="3" value="AIM"></div>
+                    <div class="field"><label>Nickname Prefix 2 (Fallback)</label><input id="nick-p2" type="text" maxlength="3" value="JXE"></div>
+                    <div class="field"><label>Nickname Prefix 3 (Fallback)</label><input id="nick-p3" type="text" maxlength="3" value="GLY"></div>
+                    <div class="field"><label>Attempts per prefix (1–5)</label><input id="nick-attempts" type="number" min="1" max="5" value="1"></div>
+                </div>
+                <div class="info"><i class="fa-solid fa-circle-info"></i><div>Each generated account tries Prefix 1 first, then Prefix 2, then Prefix 3 only when the previous prefix attempts fail. Each prefix must be 3 different English letters.</div></div>
                 <button class="btn btn-gold" style="width:100%;justify-content:center" onclick="saveEngineSettings()"><i class="fa-solid fa-check"></i> Apply Settings Live</button>
                 <div id="eng-msg" class="msg"></div>
             </div>
@@ -600,6 +607,10 @@ async function loadEngineSettings(){
         setIfIdle("eng-idle", d.match_idle_timeout);
         setIfIdle("eng-search", d.match_search_timeout);
         setIfIdle("eng-ttl", d.token_cache_ttl);
+        setIfIdle("nick-p1", d.nickname_prefix_1 || "AIM");
+        setIfIdle("nick-p2", d.nickname_prefix_2 || "JXE");
+        setIfIdle("nick-p3", d.nickname_prefix_3 || "GLY");
+        setIfIdle("nick-attempts", d.nickname_attempts || 1);
     }catch(e){}
 }
 
@@ -609,6 +620,10 @@ async function saveEngineSettings(){
         match_idle_timeout: parseFloat(document.getElementById("eng-idle").value || "22"),
         match_search_timeout: parseFloat(document.getElementById("eng-search").value || "45"),
         token_cache_ttl: parseInt(document.getElementById("eng-ttl").value || "21600", 10),
+        nickname_prefix_1: document.getElementById("nick-p1").value.trim(),
+        nickname_prefix_2: document.getElementById("nick-p2").value.trim(),
+        nickname_prefix_3: document.getElementById("nick-p3").value.trim(),
+        nickname_attempts: parseInt(document.getElementById("nick-attempts").value || "1", 10),
     };
     const msg = document.getElementById("eng-msg");
     try{
