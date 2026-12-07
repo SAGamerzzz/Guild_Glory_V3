@@ -357,6 +357,7 @@ button.adm-sm.danger{color:#fca5a5;background:rgba(248,113,113,.1);border-color:
             <div class="card-body">
                 <div class="info"><i class="fa-solid fa-bolt"></i><div>Adjust parallel limits & timeouts live without restarting the server. Set <b>0</b> for unlimited parallel matches.</div></div>
                 <div class="eng-grid">
+                    <div class="field"><label>Max Squads Per User (Default: 2)</label><input id="squad-limit" type="number" min="1" max="1000" step="1" value="2"></div>
                     <div class="field"><label>Max Parallel Matches (0=Unlimited)</label><input id="eng-conc" type="number" min="0" max="100" value="0"></div>
                     <div class="field"><label>Match Idle Timeout (sec)</label><input id="eng-idle" type="number" min="8" max="300" value="22"></div>
                     <div class="field"><label>Search Timeout (sec)</label><input id="eng-search" type="number" min="15" max="180" value="45"></div>
@@ -403,6 +404,23 @@ button.adm-sm.danger{color:#fca5a5;background:rgba(248,113,113,.1);border-color:
             </div>
         </div>
         <div class="scroll" id="logs-box" style="max-height:260px"><div class="empty"><i class="fa-solid fa-terminal"></i>Loading logs...</div></div>
+    </div>
+
+    <div class="card section-card" id="security-settings">
+        <div class="card-head"><div class="card-ic"><i class="fa-solid fa-shield-halved"></i></div><div class="card-title">Account Security</div></div>
+        <div style="padding:14px;display:grid;gap:12px">
+            <label style="display:flex;justify-content:space-between;gap:12px;align-items:center">IP Address Restriction <input id="sec-ip" type="checkbox" onchange="saveSecurityToggle()"></label>
+            <label style="display:flex;justify-content:space-between;gap:12px;align-items:center">Device/Browser Restriction <input id="sec-device" type="checkbox" onchange="saveSecurityToggle()"></label>
+            <div class="eng-grid" style="grid-template-columns:1fr auto;align-items:end">
+                <div class="field" style="margin:0"><label>IP Address to Ban / Unban</label><input id="sec-ip-value" placeholder="203.0.113.10"></div>
+                <div class="adm-acts"><button class="adm-chip-btn danger" onclick="securityAction('ban_ip','sec-ip-value')">Ban IP</button><button class="adm-chip-btn" onclick="securityAction('unban_ip','sec-ip-value')">Unban</button></div>
+            </div>
+            <div class="eng-grid" style="grid-template-columns:1fr auto;align-items:end">
+                <div class="field" style="margin:0"><label>Device Hash to Ban / Unban (64 hex chars)</label><input id="sec-device-value" placeholder="Device hash"></div>
+                <div class="adm-acts"><button class="adm-chip-btn danger" onclick="securityAction('ban_device','sec-device-value')">Ban Device</button><button class="adm-chip-btn" onclick="securityAction('unban_device','sec-device-value')">Unban</button></div>
+            </div>
+            <div id="sec-banned-list" class="user-meta"></div>
+        </div>
     </div>
 
     <div class="card section-card" id="users">
@@ -490,7 +508,7 @@ function showAdminContent(){
 }
 
 async function refreshAll(){
-    loadStats(); loadSquads(); loadLogs(); loadEngineSettings(); loadCoupons(); loadUsers(); loadNotices(); loadHistory();
+    loadStats(); loadSquads(); loadLogs(); loadEngineSettings(); loadCoupons(); loadUsers(); loadNotices(); loadHistory(); loadSecurity();
 }
 
 async function checkSession(){
@@ -603,6 +621,7 @@ async function loadEngineSettings(){
         const d = await r.json();
         if(!d.ok) return;
         const setIfIdle = (id, v) => { const el = document.getElementById(id); if(el && document.activeElement !== el) el.value = v; };
+        setIfIdle("squad-limit", d.max_squads_per_user || 2);
         setIfIdle("eng-conc", d.max_concurrent_matches);
         setIfIdle("eng-idle", d.match_idle_timeout);
         setIfIdle("eng-search", d.match_search_timeout);
@@ -616,6 +635,7 @@ async function loadEngineSettings(){
 
 async function saveEngineSettings(){
     const payload = {
+        max_squads_per_user: parseInt(document.getElementById("squad-limit").value || "2", 10),
         max_concurrent_matches: parseInt(document.getElementById("eng-conc").value || "0", 10),
         match_idle_timeout: parseFloat(document.getElementById("eng-idle").value || "22"),
         match_search_timeout: parseFloat(document.getElementById("eng-search").value || "45"),
@@ -849,6 +869,20 @@ async function admDeleteUser(username){
     }catch(e){ toast("Network error", "error"); }
 }
 
+async function loadSecurity(){
+    try{const d=await fetch("/api/admin/security").then(r=>r.json());if(!d.ok)return;
+    document.getElementById("sec-ip").checked=!!d.ip_enabled;document.getElementById("sec-device").checked=!!d.device_enabled;
+    document.getElementById("sec-banned-list").innerText=`Banned IPs: ${(d.banned_ips||[]).join(", ")||"None"} · Banned Devices: ${(d.banned_devices||[]).length}`;
+    }catch(e){}
+}
+async function saveSecurityToggle(){
+    try{const d=await fetch("/api/admin/security",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ip_enabled:document.getElementById("sec-ip").checked,device_enabled:document.getElementById("sec-device").checked})}).then(r=>r.json());toast(d.ok?"Security settings saved":(d.error||"Save failed"),d.ok?"success":"error");}catch(e){toast("Network error","error");}
+}
+async function securityAction(action,id){
+    const value=document.getElementById(id).value.trim();if(!value)return toast("Enter a value first","error");
+    try{const d=await fetch("/api/admin/security",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,value})}).then(r=>r.json());toast(d.ok?"Security list updated":(d.error||"Failed"),d.ok?"success":"error");loadSecurity();}catch(e){toast("Network error","error");}
+}
+
 async function loadUsers(){
     try{
         const r = await fetch("/api/admin/users");
@@ -857,8 +891,8 @@ async function loadUsers(){
         if(!d.ok || !d.users || !d.users.length){ box.innerHTML = '<div class="empty"><i class="fa-solid fa-users"></i>No users yet</div>'; return; }
         box.innerHTML = d.users.map(u => `
             <div class="row" style="flex-wrap:wrap;gap:10px">
-                <div style="flex:1;min-width:150px"><div class="user-name">${esc(u.username)} <span style="color:#ecd084;font-family:JetBrains Mono,monospace;font-size:12px">(${u.credits} cr)</span></div>
-                    <div class="user-meta">${(u.guilds||[]).length} squads launched</div></div>
+                <div style="flex:1;min-width:150px;display:flex;gap:10px;align-items:flex-start">${u.telegram_photo_file_id ? `<img src="/api/admin/telegram-photo?username=${encodeURIComponent(u.username)}" style="width:42px;height:42px;border-radius:50%;object-fit:cover" onerror="this.style.display='none'">` : ''}<div><div class="user-name">${esc(u.username)} <span style="color:#ecd084;font-family:JetBrains Mono,monospace;font-size:12px">(${u.credits} cr)</span></div>
+                    <div class="user-meta">${(u.guilds||[]).length} squads launched</div><div class="user-meta" style="margin-top:4px;color:#9bd5ff">${u.telegram_verified ? '✓ Verified' : 'Not verified'} · ${esc([u.telegram_first_name,u.telegram_last_name].filter(Boolean).join(' '))} · ${u.telegram_username ? '@'+esc(u.telegram_username) : 'No Telegram username'} · ID: ${esc(u.telegram_id||'—')} · IP: ${esc(u.registration_ip||'—')}<br>Device: ${esc(u.device_hash||'—')}</div></div></div>
                 <div class="adm-acts">
                     <button class="adm-sm gold" type="button" onclick="admQuickCredit('${esc(u.username)}',10)">+10</button>
                     <button class="adm-sm" type="button" onclick="admQuickCredit('${esc(u.username)}',-10)">-10</button>
