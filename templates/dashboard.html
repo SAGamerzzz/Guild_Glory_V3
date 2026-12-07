@@ -1835,14 +1835,24 @@ async function launchGroup(){
                 _renderLaunchProgress(pd.create_meta || {}, count);
                 if(!pd.creating && (Date.now() - _launchStartedAt) > 1200){
                     finished = true;
-                    document.getElementById("lm-s1").className = "lm-st done";
-                    document.getElementById("lm-s2").className = "lm-st done";
-                    document.getElementById("lm-s3").className = "lm-st done";
-                    document.getElementById("lm-l2").className = "lm-line done";
-                    document.getElementById("lm-bar-fill").style.width = "100%";
-                    document.getElementById("lm-foot-btn").innerText = "Group Ready ✓";
-                    loadBots();
-                    setTimeout(closeLaunchModal, 1100);
+                    const meta = pd.create_meta || {};
+                    if(meta.success){
+                        document.getElementById("lm-s1").className = "lm-st done";
+                        document.getElementById("lm-s2").className = "lm-st done";
+                        document.getElementById("lm-s3").className = "lm-st done";
+                        document.getElementById("lm-l2").className = "lm-line done";
+                        document.getElementById("lm-bar-fill").style.width = "100%";
+                        document.getElementById("lm-foot-btn").innerText = "Group Ready ✓";
+                        toast("Full squad verified. Credits charged.", "success");
+                        loadBots();
+                        loadMe();
+                    }else{
+                        document.getElementById("lm-foot-btn").innerText = "Failed · No credits charged";
+                        document.getElementById("lm-live-msg").innerText = meta.error || meta.stage_text || "Squad failed after retries. No credits were charged.";
+                        toast("Squad failed. No credits were charged.", "error");
+                        loadMe();
+                    }
+                    setTimeout(closeLaunchModal, meta.success ? 1100 : 2600);
                 }
             }catch(_){}
         };
