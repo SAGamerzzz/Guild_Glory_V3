@@ -168,6 +168,7 @@ function switchTab(m, btn){
         : '<i class="fa-solid fa-user-plus"></i> Create Account';
     document.getElementById("confirm-field").style.display = m === "register" ? "block" : "none";
     document.getElementById("telegram-field").style.display = m === "register" ? "block" : "none";
+    document.getElementById("telegram-username").required = m === "register";
     document.getElementById("err").innerText = "";
     document.getElementById("confirm").value = "";
 }
@@ -183,6 +184,11 @@ async function submitForm(e){
         const confirm = document.getElementById("confirm").value;
         if(password !== confirm){
             err.innerText = "❌ Password doesn't match!";
+            return;
+        }
+        const tgName = document.getElementById("telegram-username").value.trim().replace(/^@/, "");
+        if(!/^[A-Za-z0-9_]{5,32}$/.test(tgName)){
+            err.innerText = "❌ Enter a valid Telegram username (5-32 letters, numbers or underscores).";
             return;
         }
     }
