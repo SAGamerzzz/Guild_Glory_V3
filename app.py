@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # ==============================================================================
-#  JXE BR RANK GLORY — Master Web System & Core Automation
-#  Brand: JXE | Mode: Battle Royale (BR Rank Glory) | Architecture: AIOHTTP Web
+#  AIMBOT BR RANK GLORY — Master Web System & Core Automation
+#  Brand: AIM | Mode: Battle Royale (BR Rank Glory) | Architecture: AIOHTTP Web
 # ==============================================================================
 
 import asyncio
@@ -180,19 +180,19 @@ def print_colored(text: str, color: str = Colors.WHITE):
 
 
 def print_success(text: str):
-    print_colored(f"[JXE OK] {text}", Colors.GREEN)
+    print_colored(f"[AIMBOT OK] {text}", Colors.GREEN)
 
 
 def print_error(text: str):
-    print_colored(f"[JXE ERR] {text}", Colors.RED)
+    print_colored(f"[AIMBOT ERR] {text}", Colors.RED)
 
 
 def print_warning(text: str):
-    print_colored(f"[JXE WARN] {text}", Colors.YELLOW)
+    print_colored(f"[AIMBOT WARN] {text}", Colors.YELLOW)
 
 
 def print_info(text: str):
-    print_colored(f"[JXE INFO] {text}", Colors.CYAN)
+    print_colored(f"[AIMBOT INFO] {text}", Colors.CYAN)
 
 
 # ==================== BOT STATE ====================
@@ -232,7 +232,7 @@ class BotState:
                 self.logs = self.logs[-600:]
             lvl = (level or "info").lower()
             color = Colors.CYAN if lvl == "info" else (Colors.GREEN if lvl in ("success", "ok") else (Colors.RED if lvl == "error" else Colors.YELLOW))
-            print_colored(f"[{t}] [JXE-{lvl.upper()}] {msg}", color)
+            print_colored(f"[{t}] [AIMBOT-{lvl.upper()}] {msg}", color)
         except Exception:
             pass
 
@@ -2218,172 +2218,289 @@ async def account_loop_guest(uid: str, password: str, region_override: Optional[
 
 
 # ==================== FOUR-ACCOUNT SQUAD CREATION ====================
-async def create_four_accounts(region: str, clan_id: str, count: int = 4, password_prefix: str = "JXE", owner_username: Optional[str] = None):
+async def _verify_squad_guild_membership(accounts: list, clan_id: str, region: str,
+                                         attempts: int = 8, delay: float = 2.0) -> bool:
+    expected = {str(a.get("account_id") or "").strip() for a in accounts}
+    if not accounts or len(expected) != len(accounts) or "" in expected:
+        return False
+    for check_no in range(1, attempts + 1):
+        try:
+            info = await fetch_clan_info_live(clan_id, region=region, force=True)
+            current_members = set(str(x) for x in (info.get("member_uids") or []))
+            if info.get("member_sync_ok") and expected.issubset(current_members):
+                bot_state.log(f"[GUILD VERIFY] Confirmed all {len(expected)} bots as actual members of Guild {clan_id}.", "success")
+                return True
+            missing = len(expected - current_members)
+            bot_state.create_meta["stage_text"] = (
+                f"Verifying Guild membership · {len(expected) - missing}/{len(expected)} confirmed "
+                f"(check {check_no}/{attempts})"
+            )
+        except Exception as e:
+            bot_state.log(f"[GUILD VERIFY] Check {check_no} failed: {e}", "warning")
+        if check_no < attempts:
+            await asyncio.sleep(delay)
+    return False
+
+
+def _cleanup_generated_accounts_local(accounts: list, group_id: Optional[str] = None) -> None:
+    """Remove failed squad records and runtime state; remote game accounts are not deleted."""
+    auth_uids = {str(a.get("uid") or "").strip() for a in accounts if a.get("uid")}
+    game_uids = {str(a.get("account_id") or "").strip() for a in accounts if a.get("account_id")}
+    all_ids = auth_uids | game_uids
+    for key in all_ids:
+        task = bot_state.account_workers.pop(key, None)
+        if task and not task.done():
+            task.cancel()
+        bot_state.accounts.pop(key, None)
+        bot_state.paused.discard(key)
+        cache_invalidate(key)
+        try:
+            br_engine.cache_invalidate(key)
+            br_engine.cancel_matches_for_uid(key)
+        except Exception:
+            pass
+    for auth_uid in auth_uids:
+        game_uid = bot_state.auth_to_game_id.pop(auth_uid, None)
+        if game_uid:
+            bot_state.game_to_auth_id.pop(game_uid, None)
+            bot_state.accounts.pop(game_uid, None)
+    for game_uid in game_uids:
+        auth_uid = bot_state.game_to_auth_id.pop(game_uid, None)
+        if auth_uid:
+            bot_state.auth_to_game_id.pop(auth_uid, None)
+
+    if os.path.exists(ACCOUNTS_FILE) and auth_uids:
+        try:
+            with open(ACCOUNTS_FILE, "r", encoding="utf-8") as f:
+                saved = json.load(f)
+            if isinstance(saved, list):
+                kept = [a for a in saved if str(a.get("uid") or "") not in auth_uids]
+                tmp = ACCOUNTS_FILE + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(kept, f, indent=2)
+                os.replace(tmp, ACCOUNTS_FILE)
+        except Exception as e:
+            bot_state.log(f"[CLEANUP] Could not fully clean accounts.json: {e}", "error")
+
+    if group_id:
+        path = os.path.join(TEAMS_DIR, f"group_{group_id}.json")
+        try:
+            if os.path.exists(path):
+                os.remove(path)
+                _invalidate_teams_memo()
+        except Exception:
+            pass
+        _team_states.pop(str(group_id), None)
+
+
+async def create_four_accounts(region: str, clan_id: str, count: int = 4,
+                               password_prefix: str = "JXE",
+                               owner_username: Optional[str] = None):
     bot_state.creating = True
     bot_state.create_progress = []
     bot_state.create_meta = {
-        "active": True,
-        "step": 1,
-        "done": 0,
-        "total": count,
-        "region": region,
-        "clan_id": str(clan_id),
-        "started_at": time.time(),
+        "active": True, "success": False, "error": "",
+        "step": 1, "done": 0, "total": count, "region": region,
+        "clan_id": str(clan_id), "started_at": time.time(),
         "stage_text": f"Connecting to {region} guest service...",
     }
 
-    def _prog(s: str):
-        bot_state.create_progress.append(s)
-        bot_state.create_meta["stage_text"] = str(s)
-        low = str(s).lower()
+    def _prog(message: str):
+        bot_state.create_progress.append(str(message))
+        bot_state.create_meta["stage_text"] = str(message)
+        low = str(message).lower()
         if any(k in low for k in ("generated", "active guest", "account ", "saving", "token")):
             bot_state.create_meta["step"] = max(2, bot_state.create_meta.get("step", 2))
-        import re as _re
-        m = _re.search(r"(\d+)\s*/\s*(\d+)", str(s))
+        m = re.search(r"(\d+)\s*/\s*(\d+)", str(message))
         if m:
             try:
                 bot_state.create_meta["done"] = min(count, int(m.group(1)))
                 bot_state.create_meta["step"] = 2
             except Exception:
                 pass
-        bot_state.log(s, "info")
+        bot_state.log(message, "info")
 
+    max_squad_attempts = 3
+    last_error = "Squad creation failed."
     try:
-        _prog(f"[JXE GENERATOR] Initializing Active Guest Generation ({count} bots, Region: {region})...")
-        bot_state.create_meta["step"] = 2
-        bot_state.create_meta["stage_text"] = f"Generating accounts · 0 of {count}"
-        loop = asyncio.get_running_loop()
-
-        # Generate accounts via AccountGenerator in executor (Active mode: Level 2, 48 EXP)
         cfg = load_app_settings()
         prefixes = cfg["nickname_prefixes"]
         attempts_per_prefix = cfg["nickname_attempts"]
-        accounts = await loop.run_in_executor(
-            None,
-            lambda: AccountGenerator.generate_batch(
-                count=count,
-                region=region,
-                prefix=prefixes[0],
-                fallback_prefixes=prefixes[1:],
-                attempts_per_prefix=attempts_per_prefix,
-                active_mode=True,
-                callback=_prog
-            )
-        )
 
-        if not accounts:
-            _prog("[ERR] Account generation failed. Please try again.")
-            bot_state.create_meta["active"] = False
-            return []
+        for squad_attempt in range(1, max_squad_attempts + 1):
+            accounts = []
+            group_id = None
+            _prog(f"[AIMBOT GENERATOR] Attempt {squad_attempt}/{max_squad_attempts}: generating all {count} accounts...")
+            bot_state.create_meta.update({"step": 2, "done": 0})
+            charge_applied = False
+            charge_timestamp = None
+            try:
+                loop = asyncio.get_running_loop()
+                accounts = await loop.run_in_executor(
+                    None,
+                    lambda: AccountGenerator.generate_batch(
+                        count=count, region=region, prefix=prefixes[0],
+                        fallback_prefixes=prefixes[1:],
+                        attempts_per_prefix=attempts_per_prefix,
+                        active_mode=True, callback=_prog
+                    )
+                )
+                if len(accounts) != count:
+                    last_error = f"Only {len(accounts)}/{count} accounts generated."
+                    _prog(f"[RETRY] {last_error} Cleaning partial squad before retry...")
+                    _cleanup_generated_accounts_local(accounts)
+                    continue
 
-        bot_state.create_meta["done"] = len(accounts)
-        bot_state.create_meta["step"] = 3
-        bot_state.create_meta["stage_text"] = f"Preparing group for clan {clan_id}..."
+                _prog(f"[GUILD JOIN] Sending join requests for all {count} bots...")
+                join_results = await asyncio.gather(*[
+                    join_clan(
+                        str(a.get("jwt_token") or a.get("token") or ""),
+                        str(clan_id), region=region, server_url=a.get("server_url")
+                    ) for a in accounts
+                ], return_exceptions=True)
 
-        # Save to team file
-        team_accounts = [
-            {
-                "uid": str(a["uid"]),
-                "password": str(a["password"]),
-                "account_id": str(a.get("account_id", "")),
-                "nickname": str(a.get("name", "")),
-                "jwt_token": str(a.get("jwt_token") or a.get("token") or ""),
-                "server_url": _normalize_server_url(a.get("server_url"), region),
-                "functional_addrs": str(a.get("functional_addrs") or ""),
-                "informational_addrs": str(a.get("informational_addrs") or ""),
-                "server_time": int(a.get("server_time") or time.time()),
-                "aes_ak": a.get("aes_ak", ""),
-                "iv_i": a.get("iv_i", "")
-            }
-            for a in accounts
-        ]
-        gid = save_team_file(clan_id, region, team_accounts)
-        _prog(f"[TEAM SAVED] Created Group {gid} ({len(accounts)} bots)")
+                join_failures = []
+                for idx, result in enumerate(join_results):
+                    if isinstance(result, Exception):
+                        join_failures.append(f"Bot {idx + 1}: {result}")
+                    elif not result[0]:
+                        join_failures.append(f"Bot {idx + 1}: {result[1]}")
+                if join_failures:
+                    last_error = "One or more Guild join requests failed: " + "; ".join(join_failures[:3])
+                    _prog(f"[RETRY] {last_error} Cleaning the entire partial squad...")
+                    _cleanup_generated_accounts_local(accounts)
+                    continue
 
-        # Pre-seed session cache with active tokens and real session keys (only when JWT exists)
-        for a in accounts:
-            uid_s = str(a["uid"])
-            tok_val = a.get("jwt_token") or a.get("token")
-            if not tok_val:
+                bot_state.create_meta.update({"step": 3, "stage_text": "Waiting for actual Guild membership verification..."})
+                if not await _verify_squad_guild_membership(accounts, str(clan_id), region):
+                    last_error = "Not every bot was confirmed as a Guild member."
+                    _prog(f"[RETRY] {last_error} Cleaning the entire partial squad...")
+                    _cleanup_generated_accounts_local(accounts)
+                    continue
+
+                team_accounts = [{
+                    "uid": str(a["uid"]), "password": str(a["password"]),
+                    "account_id": str(a.get("account_id", "")),
+                    "nickname": str(a.get("name", "")),
+                    "jwt_token": str(a.get("jwt_token") or a.get("token") or ""),
+                    "server_url": _normalize_server_url(a.get("server_url"), region),
+                    "functional_addrs": str(a.get("functional_addrs") or ""),
+                    "informational_addrs": str(a.get("informational_addrs") or ""),
+                    "server_time": int(a.get("server_time") or time.time()),
+                    "aes_ak": a.get("aes_ak", ""), "iv_i": a.get("iv_i", "")
+                } for a in accounts]
+                group_id = save_team_file(clan_id, region, team_accounts)
+                _prog(f"[TEAM SAVED] Verified Group {group_id} ({count}/{count} Guild members)")
+
+                for a in accounts:
+                    uid_s = str(a["uid"])
+                    token = a.get("jwt_token") or a.get("token")
+                    if not token:
+                        continue
+                    ak = a.get("aes_ak")
+                    if isinstance(ak, str) and ak:
+                        try: ak = bytes.fromhex(ak)
+                        except Exception: ak = AES_KEY
+                    elif not isinstance(ak, (bytes, bytearray)):
+                        ak = AES_KEY
+                    iv = a.get("iv_i")
+                    if isinstance(iv, str) and iv:
+                        try: iv = bytes.fromhex(iv)
+                        except Exception: iv = AES_IV
+                    elif not isinstance(iv, (bytes, bytearray)):
+                        iv = AES_IV
+                    entry = {
+                        "uid": uid_s, "password": str(a["password"]),
+                        "account_id": str(a.get("account_id") or uid_s),
+                        "nickname": str(a.get("name") or a.get("nickname") or f"AIMBOT_{uid_s[-4:]}"),
+                        "region": region, "level": int(a.get("level", 2) or 2),
+                        "exp": int(a.get("exp", 48) or 48), "likes": 0,
+                        "token": token, "server_url": _normalize_server_url(a.get("server_url"), region),
+                        "functional_addrs": a.get("functional_addrs") or "",
+                        "informational_addrs": a.get("informational_addrs") or "",
+                        "access_token": a.get("access_token"), "auth_type": "guest",
+                        "auth_uid": uid_s, "auth_password": str(a["password"]),
+                        "release_version": "OB55", "client_version": "1.132.21",
+                        "aes_ak": ak, "iv_i": iv,
+                        "server_time": int(a.get("server_time") or time.time()),
+                    }
+                    cache_set(uid_s, entry)
+                    try:
+                        br_engine.cache_set(uid_s, entry)
+                    except Exception:
+                        pass
+
+                _prog(f"[LAUNCH] Starting {count} verified AIMBOT BR bot workers...")
+                for idx, a in enumerate(accounts):
+                    uid_s = str(a["uid"])
+                    game_uid = str(a.get("account_id") or uid_s)
+                    bot_state.register_account(
+                        uid=game_uid,
+                        nickname=str(a.get("name") or a.get("nickname") or f"AIMBOT_{uid_s[-4:]}"),
+                        region=region, level=int(a.get("level", 2) or 2),
+                        exp=int(a.get("exp", 48) or 48), likes=0,
+                        token=a.get("jwt_token") or a.get("token"),
+                        auth_uid=uid_s, group_id=group_id, clan_id=str(clan_id)
+                    )
+                    bot_state.update_status(game_uid, "CONNECTING", 0)
+                    task = asyncio.create_task(br_engine.account_loop_guest(
+                        uid_s, a["password"], region_override=region,
+                        clan_override=clan_id, group_id=group_id
+                    ))
+                    bot_state.account_workers[uid_s] = task
+                    _prog(f"   [OK] Verified bot worker {idx + 1}/{count} started (UID: {game_uid})")
+
+                if owner_username:
+                    users = load_users()
+                    owner = users.get(owner_username)
+                    if not owner or int(owner.get("credits", 0)) < count:
+                        last_error = "Credit balance changed during generation; no credits were charged."
+                        _cleanup_generated_accounts_local(accounts, group_id)
+                        bot_state.create_meta["error"] = last_error
+                        _prog(f"[ERR] {last_error}")
+                        return []
+                    owner["credits"] = int(owner.get("credits", 0)) - count
+                    charge_timestamp = time.time()
+                    owner.setdefault("guilds", []).append({
+                        "guild_id": str(clan_id), "clan_id": str(clan_id),
+                        "count": count, "region": region, "at": charge_timestamp
+                    })
+                    save_users(users)
+                    charge_applied = True
+                    bot_state.create_meta["credits_left"] = owner["credits"]
+
+                bot_state.create_meta.update({
+                    "success": True, "error": "", "step": 3,
+                    "done": count,
+                    "stage_text": f"Group ready · {count}/{count} verified Guild members and bots live!"
+                })
+                _prog(f"[READY] All {count} AIMBOT BR Rank Glory bots verified, active & matchmaking!")
+                return accounts
+            except Exception as e:
+                last_error = str(e)
+                if charge_applied and owner_username:
+                    try:
+                        users = load_users()
+                        owner = users.get(owner_username)
+                        if owner:
+                            owner["credits"] = int(owner.get("credits", 0)) + count
+                            owner["guilds"] = [
+                                g for g in owner.get("guilds", [])
+                                if not (str(g.get("clan_id") or g.get("guild_id") or "") == str(clan_id)
+                                        and g.get("at") == charge_timestamp)
+                            ]
+                            save_users(users)
+                    except Exception:
+                        bot_state.log("[CREDIT REFUND ERROR] Could not automatically roll back a failed squad charge.", "error")
+                _prog(f"[ERR] Squad attempt {squad_attempt} failed: {e}")
+                _cleanup_generated_accounts_local(accounts, group_id)
                 continue
-            ak_val = a.get("aes_ak")
-            if isinstance(ak_val, str) and ak_val:
-                try: ak_val = bytes.fromhex(ak_val)
-                except Exception: ak_val = AES_KEY
-            elif not isinstance(ak_val, (bytes, bytearray)):
-                ak_val = AES_KEY
 
-            iv_val = a.get("iv_i")
-            if isinstance(iv_val, str) and iv_val:
-                try: iv_val = bytes.fromhex(iv_val)
-                except Exception: iv_val = AES_IV
-            elif not isinstance(iv_val, (bytes, bytearray)):
-                iv_val = AES_IV
-
-            st_val = int(a.get("server_time") or time.time())
-
-            entry = {
-                "uid": uid_s,
-                "password": str(a["password"]),
-                "account_id": str(a.get("account_id") or uid_s),
-                "nickname": str(a.get("name") or a.get("nickname") or f"JXE_{uid_s[-4:]}"),
-                "region": region,
-                "level": int(a.get("level", 2) or 2),
-                "exp": int(a.get("exp", 48) or 48),
-                "likes": 0,
-                "token": tok_val,
-                "server_url": _normalize_server_url(a.get("server_url"), region),
-                "functional_addrs": a.get("functional_addrs") or ("" if str(region).upper() == "IND" else "202.81.106.94:39699"),
-                "informational_addrs": a.get("informational_addrs") or ("" if str(region).upper() == "IND" else "202.81.106.13:39801"),
-                "access_token": a.get("access_token"),
-                "auth_type": "guest",
-                "auth_uid": uid_s,
-                "auth_password": str(a["password"]),
-                "release_version": "OB55",
-                "client_version": "1.132.21",
-                "aes_ak": ak_val,
-                "iv_i": iv_val,
-                "server_time": st_val,
-            }
-            _existing_c = br_engine.cache_get(uid_s) or cache_get(uid_s)
-            if not entry.get("access_token") and isinstance(_existing_c, dict) and _existing_c.get("access_token"):
-                entry["access_token"] = _existing_c["access_token"]
-            if entry.get("access_token"):
-                cache_set(uid_s, entry)
-                br_engine.cache_set(uid_s, entry)
-
-        # Launch workers for each bot
-        _prog(f"[LAUNCH] Launching {len(accounts)} BR Glory bot workers into lobby...")
-        for i, a in enumerate(accounts):
-            uid_s = str(a["uid"])
-            acc_id_s = str(a.get("account_id") or uid_s)
-            bot_state.register_account(
-                uid=acc_id_s,
-                nickname=str(a.get("name") or a.get("nickname") or f"JXE_{uid_s[-4:]}"),
-                region=region,
-                level=int(a.get("level", 2) or 2),
-                exp=int(a.get("exp", 48) or 48),
-                likes=0,
-                token=a.get("jwt_token") or a.get("token"),
-                auth_uid=uid_s,
-                group_id=gid,
-                clan_id=str(clan_id),
-            )
-            bot_state.update_status(acc_id_s, "CONNECTING", 0)
-            task = asyncio.create_task(br_engine.account_loop_guest(
-                uid_s, a["password"],
-                region_override=region, clan_override=clan_id,
-                group_id=gid
-            ))
-            bot_state.account_workers[uid_s] = task
-            _prog(f"   [OK] Bot worker {i+1}/{len(accounts)} active (UID: {a['uid']})")
-
-        bot_state.create_meta["stage_text"] = f"Group ready · {len(accounts)}/{count} bots live!"
-        _prog(f"[READY] All {len(accounts)} JXE BR Rank Glory bots active & matchmaking!")
-        return accounts
-
-    except Exception as e:
-        _prog(f"[ERR] Error during squad creation: {e}")
+        bot_state.create_meta.update({
+            "success": False, "error": last_error,
+            "stage_text": f"[FAILED] All {max_squad_attempts} attempts failed. No credits were charged."
+        })
+        _prog(f"[FAILED] All {max_squad_attempts} squad attempts failed. No credits were charged.")
         return []
     finally:
         bot_state.creating = False
@@ -2593,7 +2710,7 @@ async def api_create_team(request):
             return aiohttp.web.json_response({"ok": False, "error": "Creation already in progress"})
         count = max(1, min(4, count))
         asyncio.create_task(create_four_accounts(region, clan_id, count, "JXE"))
-        return aiohttp.web.json_response({"ok": True, "msg": f"Creating {count} JXE bots for {region}..."})
+        return aiohttp.web.json_response({"ok": True, "msg": f"Creating {count} AIMBOT bots for {region}..."})
     except Exception as e:
         return aiohttp.web.json_response({"ok": False, "error": str(e)})
 
@@ -2826,7 +2943,10 @@ async def api_start_guild(request):
         return aiohttp.web.json_response({"ok": False, "error": "Not logged in"})
     body = await request.json()
     guild_id = str(body.get("clan_id") or body.get("guild_id", "")).strip()
-    count = int(body.get("count", 4))
+    try:
+        count = max(1, min(4, int(body.get("count", 4))))
+    except (TypeError, ValueError):
+        return aiohttp.web.json_response({"ok": False, "error": "Invalid squad size"})
     region = str(body.get("region", "BD")).upper()
     if not guild_id:
         return aiohttp.web.json_response({"ok": False, "error": "Guild / Clan ID is required"})
@@ -2834,19 +2954,16 @@ async def api_start_guild(request):
         return aiohttp.web.json_response({"ok": False, "error": "Another squad launch is already in progress. Wait a moment and retry."})
     users = load_users()
     u = users.get(s["username"])
-    if not u or u.get("credits", 0) < count:
-        return aiohttp.web.json_response({"ok": False, "error": f"Insufficient credits (Need {count}, Have {u.get('credits', 0)})"})
-    u["credits"] -= count
-    u.setdefault("guilds", []).append({
-        "guild_id": guild_id,
-        "clan_id": guild_id,
-        "count": count,
-        "region": region,
-        "at": time.time()
-    })
-    save_users(users)
+    available_credits = int(u.get("credits", 0)) if u else 0
+    if not u or available_credits < count:
+        return aiohttp.web.json_response({"ok": False, "error": f"Insufficient credits (Need {count}, Have {available_credits})"})
+    bot_state.creating = True
     asyncio.create_task(create_four_accounts(region, guild_id, count, "JXE", owner_username=s["username"]))
-    return aiohttp.web.json_response({"ok": True, "credits_left": u["credits"]})
+    return aiohttp.web.json_response({
+        "ok": True,
+        "credits_left": u["credits"],
+        "msg": "Squad generation started. Credits are charged only after all bots are verified in the Guild."
+    })
 
 
 async def api_teams(request):
@@ -3540,6 +3657,8 @@ async def fetch_clan_info_live(clan_id: str, region: str = "BD", force: bool = F
         "weekly_gained": weekly_gained,
         "history": pts,
         "member_glory": ch.get("member_glory", {}),
+        "member_uids": list(member_glory_map.keys()),
+        "member_sync_ok": bool(member_glory_map),
         "sync_ok": bool(sync_ok or ch.get("last_sync_ok", False)),
         "updated_at": int(ch.get("last_sync_at") or 0),
     }
@@ -3970,7 +4089,7 @@ async def main():
     site = aiohttp.web.TCPSite(runner, WEB_HOST, WEB_PORT)
     await site.start()
 
-    print_success(f"JXE BR Rank Glory Web Server Online -> http://localhost:{WEB_PORT}")
+    print_success(f"AIMBOT BR Rank Glory Web Server Online -> http://localhost:{WEB_PORT}")
     print_info(f"User Portal      : http://localhost:{WEB_PORT}/")
     print_info(f"Guild Dashboard  : http://localhost:{WEB_PORT}/dashboard")
     print_info(f"Live Console     : http://localhost:{WEB_PORT}/index")
@@ -4061,4 +4180,4 @@ if __name__ == "__main__":
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
-        print_warning("JXE Web System stopped.")
+        print_warning("AIMBOT Web System stopped.")
