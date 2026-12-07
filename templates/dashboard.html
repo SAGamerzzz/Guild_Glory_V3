@@ -2028,5 +2028,29 @@ document.addEventListener("visibilitychange", ()=>{
 
 loadMe().then(()=>{ loadBots(); checkNotices(); });
 </script>
+
+<script>
+(async function telegramGate(){
+  try {
+    const me = await fetch("/api/auth/me").then(r=>r.json());
+    if(!me.ok || me.is_admin || me.telegram_verified) return;
+    const wrap=document.createElement("div");
+    wrap.id="tg-verify-gate";
+    wrap.style.cssText="position:fixed;inset:0;z-index:999999;background:rgba(3,7,14,.97);display:flex;align-items:center;justify-content:center;padding:20px;font-family:Arial,sans-serif;color:white";
+    wrap.innerHTML=`<div style="width:100%;max-width:430px;background:#111827;border:1px solid #334155;border-radius:18px;padding:24px;box-shadow:0 20px 70px #000"><h2 style="margin:0 0 10px">Telegram Verification Required</h2><p style="color:#cbd5e1;line-height:1.5">Website ব্যবহার করতে Telegram Channel ও Group Join করে Bot থেকে Activation Code নিন।</p><button id="tg-create-challenge" style="width:100%;padding:12px;border:0;border-radius:9px;background:#229ed9;color:white;font-weight:bold">Get Verification Command</button><div id="tg-challenge-area" style="display:none;margin-top:14px"><p id="tg-open-bot"></p><p>Telegram Bot-এ এই Command পাঠান:</p><code id="tg-command" style="display:block;word-break:break-all;background:#020617;padding:12px;border-radius:8px"></code><button id="tg-copy-command" style="margin-top:8px;padding:9px 12px">Copy Command</button><p style="margin-top:14px">Bot থেকে পাওয়া ৮-সংখ্যার Code দিন:</p><input id="tg-code" inputmode="numeric" maxlength="8" placeholder="Activation Code" style="box-sizing:border-box;width:100%;padding:12px;border-radius:8px;border:1px solid #475569;background:#020617;color:white"><button id="tg-submit-code" style="width:100%;padding:12px;margin-top:10px;border:0;border-radius:9px;background:#16a34a;color:white;font-weight:bold">Verify Account</button></div><p id="tg-error" style="color:#fca5a5"></p><p style="color:#94a3b8;font-size:12px">Verification is one-time. One Telegram account can link to only one website account.</p></div>`;
+    document.body.appendChild(wrap);
+    let command="";
+    document.getElementById("tg-create-challenge").onclick=async()=>{
+      const b=document.getElementById("tg-create-challenge"); b.disabled=true;
+      try { const r=await fetch("/api/auth/telegram/challenge",{method:"POST"}).then(x=>x.json()); if(!r.ok) throw new Error(r.error||"Could not create request"); if(!r.bot_configured) throw new Error("Telegram bot is not configured by admin yet."); command="/verify "+r.challenge; document.getElementById("tg-command").textContent=command; document.getElementById("tg-challenge-area").style.display="block"; document.getElementById("tg-open-bot").innerHTML=r.bot_username ? `<a href="https://t.me/${encodeURIComponent(r.bot_username)}" target="_blank" rel="noopener" style="color:#7dd3fc">Open @${r.bot_username} Telegram Bot</a>` : "Open the Guild Glory Telegram Bot manually"; } catch(e){document.getElementById("tg-error").textContent=e.message;} finally{b.disabled=false;}
+    };
+    document.getElementById("tg-copy-command").onclick=()=>navigator.clipboard?.writeText(command);
+    document.getElementById("tg-submit-code").onclick=async()=>{
+      const code=document.getElementById("tg-code").value.trim();
+      try { const r=await fetch("/api/auth/telegram/confirm",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code})}).then(x=>x.json()); if(!r.ok) throw new Error(r.error||"Verification failed"); location.reload(); } catch(e){document.getElementById("tg-error").textContent=e.message;}
+    };
+  } catch(e) { console.error("Telegram verification gate",e); }
+})();
+</script>
 </body>
 </html>
