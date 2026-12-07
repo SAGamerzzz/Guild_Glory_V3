@@ -691,13 +691,74 @@ async def telegram_poll_loop():
         try:
             timeout = aiohttp.ClientTimeout(total=40)
             async with aiohttp.ClientSession(timeout=timeout) as session:
-                async with session.get(_tg_api_url("getUpdates"), params={"timeout": 25, "offset": offset, "allowed_updates": json.dumps(["message"])}) as resp:
+                async with session.get(_tg_api_url("getUpdates"), params={"timeout": 25, "offset": offset, "allowed_updates": json.dumps(["message", "callback_query"])}) as resp:
                     payload = await resp.json()
             if not payload.get("ok"):
                 await asyncio.sleep(5)
                 continue
             for update in payload.get("result", []):
                 offset = max(offset, int(update.get("update_id", 0)) + 1)
+                callback = update.get("callback_query") or {}
+                if callback:
+                    callback_id = callback.get("id")
+                    cb_data = str(callback.get("data", ""))
+                    cb_sender = callback.get("from") or {}
+                    cb_message = callback.get("message") or {}
+                    cb_chat = cb_message.get("chat") or {}
+                    cb_chat_id = cb_chat.get("id")
+                    if not cb_data.startswith("ggv:") or not cb_chat_id:
+                        if callback_id:
+                            await _tg_call("answerCallbackQuery", {"callback_query_id": callback_id, "text": "Invalid verification request"})
+                        continue
+                    challenge = cb_data.split(":", 1)[1]
+                    state = _load_tg_state()
+                    challenge_rec = state.get("challenges", {}).get(challenge)
+                    if not challenge_rec or float(challenge_rec.get("expires", 0)) < time.time():
+                        await _tg_call("answerCallbackQuery", {"callback_query_id": callback_id, "text": "Verification expired. Start again from website.", "show_alert": True})
+                        continue
+                    tg_id = str(cb_sender.get("id", ""))
+                    tg_username = str(cb_sender.get("username", "")).strip()
+                    users = load_users()
+                    web_user = users.get(challenge_rec.get("username"), {})
+                    entered_username = str(web_user.get("telegram_username", "")).strip().lstrip("@").lower()
+                    if not tg_username or (entered_username and entered_username != tg_username.lower()):
+                        await _tg_call("answerCallbackQuery", {"callback_query_id": callback_id, "text": "Telegram username does not match website.", "show_alert": True})
+                        continue
+                    if any(k != challenge_rec.get("username") and str(v.get("telegram_id", "")) == tg_id for k,v in users.items()):
+                        await _tg_call("answerCallbackQuery", {"callback_query_id": callback_id, "text": "This Telegram account is already linked.", "show_alert": True})
+                        continue
+                    if not TELEGRAM_GROUP_ID:
+                        await _tg_call("answerCallbackQuery", {"callback_query_id": callback_id, "text": "Group verification is not configured.", "show_alert": True})
+                        continue
+                    channel_ok = await _telegram_membership(TELEGRAM_CHANNEL, int(tg_id))
+                    group_ok = await _telegram_membership(TELEGRAM_GROUP_ID, int(tg_id))
+                    if not channel_ok or not group_ok:
+                        missing = []
+                        if not channel_ok: missing.append("CHANNEL")
+                        if not group_ok: missing.append("GROUP")
+                        await _tg_call("answerCallbackQuery", {"callback_query_id": callback_id, "text": "Please join: " + " + ".join(missing), "show_alert": True})
+                        continue
+                    code = f"{secrets.randbelow(100000000):08d}"
+                    photos = await _tg_call("getUserProfilePhotos", {"user_id": int(tg_id), "limit": 1})
+                    photo_id = ""
+                    try:
+                        photo_id = photos["result"]["photos"][0][-1]["file_id"]
+                    except Exception:
+                        pass
+                    state.setdefault("codes", {})
+                    state["codes"] = {k:v for k,v in state["codes"].items() if float(v.get("expires",0)) > time.time()}
+                    state["codes"][hashlib.sha256(code.encode()).hexdigest()] = {
+                        "website_username": challenge_rec["username"], "telegram_id": tg_id,
+                        "telegram_username": tg_username, "first_name": str(cb_sender.get("first_name", "")),
+                        "last_name": str(cb_sender.get("last_name", "")), "photo_file_id": photo_id,
+                        "expires": time.time() + 600
+                    }
+                    state["challenges"].pop(challenge, None)
+                    _save_tg_state(state)
+                    await _tg_call("answerCallbackQuery", {"callback_query_id": callback_id, "text": "Membership verified!"})
+                    await _tg_send(cb_chat_id, "Your Guild Glory activation code is: " + code + "\\nIt expires in 10 minutes. Enter it on the website.")
+                    continue
+
                 msg = update.get("message") or {}
                 text = str(msg.get("text", "")).strip()
                 chat = msg.get("chat") or {}
@@ -730,14 +791,22 @@ async def telegram_poll_loop():
                 if not TELEGRAM_GROUP_ID:
                     await _tg_send(chat_id, "Group verification is not configured yet. Please contact the website admin.")
                     continue
-                channel_ok = await _telegram_membership(TELEGRAM_CHANNEL, int(tg_id))
-                group_ok = await _telegram_membership(TELEGRAM_GROUP_ID, int(tg_id))
-                if not channel_ok or not group_ok:
-                    missing = []
-                    if not channel_ok: missing.append("channel")
-                    if not group_ok: missing.append("group")
-                    await _tg_send(chat_id, "Join the required " + " and ".join(missing) + " and send /verify " + challenge + " again.")
-                    continue
+                channel_url = "https://t.me/" + str(TELEGRAM_CHANNEL).strip().lstrip("@/")
+                group_value = str(TELEGRAM_GROUP_ID).strip()
+                group_url = "https://t.me/" + group_value.lstrip("@/") if group_value.startswith("@") or not group_value.startswith("-") else "https://t.me/"
+                keyboard = {
+                    "inline_keyboard": [
+                        [{"text": "JOIN CHANNEL", "url": channel_url}],
+                        [{"text": "JOIN GROUP", "url": group_url}],
+                        [{"text": "VERIFY MEMBERSHIP", "callback_data": "ggv:" + challenge}]
+                    ]
+                }
+                await _tg_call("sendMessage", {
+                    "chat_id": chat_id,
+                    "text": "Join our Telegram channel and group, then tap VERIFY MEMBERSHIP.",
+                    "reply_markup": keyboard
+                })
+                continue
                 code = f"{secrets.randbelow(100000000):08d}"
                 photos = await _tg_call("getUserProfilePhotos", {"user_id": int(tg_id), "limit": 1})
                 photo_id = ""
