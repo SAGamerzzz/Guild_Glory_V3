@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # ==============================================================================
-#  AIMBOT BR RANK GLORY — Master Web System & Core Automation
-#  Brand: AIM | Mode: Battle Royale (BR Rank Glory) | Architecture: AIOHTTP Web
+#  JXE BR RANK GLORY — Master Web System & Core Automation
+#  Brand: JXE | Mode: Battle Royale (BR Rank Glory) | Architecture: AIOHTTP Web
 # ==============================================================================
 
 import asyncio
@@ -626,7 +626,7 @@ def load_all_team_files() -> list:
     return [dict(t) for t in teams]
 
 
-# ==================== TOKEN CACHE & DEVICES (LEVEL-UP-OUT) ====================
+# ==================== TOKEN CACHE & DEVICE IDENTITY ====================
 _token_cache_memo: Dict[str, Any] = {}
 _token_cache_memo_time: float = 0.0
 _TOKEN_CACHE_MEMO_TTL = 60.0
@@ -2218,30 +2218,6 @@ async def account_loop_guest(uid: str, password: str, region_override: Optional[
 
 
 # ==================== FOUR-ACCOUNT SQUAD CREATION ====================
-async def _verify_squad_guild_membership(accounts: list, clan_id: str, region: str,
-                                         attempts: int = 8, delay: float = 2.0) -> bool:
-    expected = {str(a.get("account_id") or "").strip() for a in accounts}
-    if not accounts or len(expected) != len(accounts) or "" in expected:
-        return False
-    for check_no in range(1, attempts + 1):
-        try:
-            info = await fetch_clan_info_live(clan_id, region=region, force=True)
-            current_members = set(str(x) for x in (info.get("member_uids") or []))
-            if info.get("member_sync_ok") and expected.issubset(current_members):
-                bot_state.log(f"[GUILD VERIFY] Confirmed all {len(expected)} bots as actual members of Guild {clan_id}.", "success")
-                return True
-            missing = len(expected - current_members)
-            bot_state.create_meta["stage_text"] = (
-                f"Verifying Guild membership · {len(expected) - missing}/{len(expected)} confirmed "
-                f"(check {check_no}/{attempts})"
-            )
-        except Exception as e:
-            bot_state.log(f"[GUILD VERIFY] Check {check_no} failed: {e}", "warning")
-        if check_no < attempts:
-            await asyncio.sleep(delay)
-    return False
-
-
 def _cleanup_generated_accounts_local(accounts: list, group_id: Optional[str] = None) -> None:
     """Remove failed squad records and runtime state; remote game accounts are not deleted."""
     auth_uids = {str(a.get("uid") or "").strip() for a in accounts if a.get("uid")}
@@ -2371,12 +2347,7 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4,
                     _cleanup_generated_accounts_local(accounts)
                     continue
 
-                bot_state.create_meta.update({"step": 3, "stage_text": "Waiting for actual Guild membership verification..."})
-                if not await _verify_squad_guild_membership(accounts, str(clan_id), region):
-                    last_error = "Not every bot was confirmed as a Guild member."
-                    _prog(f"[RETRY] {last_error} Cleaning the entire partial squad...")
-                    _cleanup_generated_accounts_local(accounts)
-                    continue
+                bot_state.create_meta.update({"step": 3, "stage_text": "Preparing the complete squad..."})
 
                 team_accounts = [{
                     "uid": str(a["uid"]), "password": str(a["password"]),
@@ -2390,7 +2361,7 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4,
                     "aes_ak": a.get("aes_ak", ""), "iv_i": a.get("iv_i", "")
                 } for a in accounts]
                 group_id = save_team_file(clan_id, region, team_accounts)
-                _prog(f"[TEAM SAVED] Verified Group {group_id} ({count}/{count} Guild members)")
+                _prog(f"[TEAM SAVED] Group {group_id} saved ({count}/{count} accounts)")
 
                 for a in accounts:
                     uid_s = str(a["uid"])
@@ -2430,7 +2401,7 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4,
                     except Exception:
                         pass
 
-                _prog(f"[LAUNCH] Starting {count} verified AIMBOT BR bot workers...")
+                _prog(f"[LAUNCH] Starting {count} AIMBOT BR bot workers...")
                 for idx, a in enumerate(accounts):
                     uid_s = str(a["uid"])
                     game_uid = str(a.get("account_id") or uid_s)
@@ -2472,9 +2443,9 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4,
                 bot_state.create_meta.update({
                     "success": True, "error": "", "step": 3,
                     "done": count,
-                    "stage_text": f"Group ready · {count}/{count} verified Guild members and bots live!"
+                    "stage_text": f"Group ready · {count}/{count} bots live!"
                 })
-                _prog(f"[READY] All {count} AIMBOT BR Rank Glory bots verified, active & matchmaking!")
+                _prog(f"[READY] All {count} AIMBOT BR Rank Glory bots active & matchmaking!")
                 return accounts
             except Exception as e:
                 last_error = str(e)
@@ -2855,22 +2826,18 @@ async def api_register(request):
     users = load_users()
     if u in users:
         return aiohttp.web.json_response({"ok": False, "error": "Username already exists"})
-    ip_hash = _fingerprint_hash(_client_ip(request))
     device_hash = _fingerprint_hash(device_id)
     for existing in users.values():
         if existing.get("is_admin"):
             continue
-        if existing.get("signup_ip_hash") == ip_hash:
-            return aiohttp.web.json_response({"ok": False, "error": "An account has already been created from this IP address."})
         if existing.get("device_hash") == device_hash:
-            return aiohttp.web.json_response({"ok": False, "error": "An account has already been created on this device."})
+            return aiohttp.web.json_response({"ok": False, "error": "An account has already been created on this device/browser."})
     users[u] = {
         "password": _hash_password(p),
         "is_admin": False,
         "credits": 20,
         "guilds": [],
         "telegram_username": tg,
-        "signup_ip_hash": ip_hash,
         "device_hash": device_hash,
         "created": time.time(),
     }
@@ -2962,7 +2929,7 @@ async def api_start_guild(request):
     return aiohttp.web.json_response({
         "ok": True,
         "credits_left": u["credits"],
-        "msg": "Squad generation started. Credits are charged only after all bots are verified in the Guild."
+        "msg": "Squad generation started. Credits are charged only after the complete squad is generated and launched."
     })
 
 
