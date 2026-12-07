@@ -756,7 +756,17 @@ async def telegram_poll_loop():
                     state["challenges"].pop(challenge, None)
                     _save_tg_state(state)
                     await _tg_call("answerCallbackQuery", {"callback_query_id": callback_id, "text": "Membership verified!"})
-                    await _tg_send(cb_chat_id, "Your Guild Glory activation code is: " + code + "\\nIt expires in 10 minutes. Enter it on the website.")
+                    await _tg_call("sendMessage", {
+                        "chat_id": cb_chat_id,
+                        "parse_mode": "HTML",
+                        "text": (
+                            "✅ <b>Telegram Verification Successful</b>\\n\\n"
+                            "Your activation code:\\n"
+                            "<code>" + code + "</code>\\n\\n"
+                            "⏳ This code expires in <b>10 minutes</b>.\\n\\n"
+                            "Return to Guild Glory and enter this code to complete your verification."
+                        )
+                    })
                     continue
 
                 msg = update.get("message") or {}
