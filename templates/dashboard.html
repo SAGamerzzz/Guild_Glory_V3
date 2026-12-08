@@ -2034,21 +2034,221 @@ loadMe().then(()=>{ loadBots(); checkNotices(); });
   try {
     const me = await fetch("/api/auth/me").then(r=>r.json());
     if(!me.ok || me.is_admin || me.telegram_verified) return;
-    const wrap=document.createElement("div");
-    wrap.id="tg-verify-gate";
-    wrap.style.cssText="position:fixed;inset:0;z-index:999999;background:rgba(3,7,14,.97);display:flex;align-items:center;justify-content:center;padding:20px;font-family:Arial,sans-serif;color:white";
-    wrap.innerHTML=`<div style="width:100%;max-width:430px;background:#111827;border:1px solid #334155;border-radius:18px;padding:24px;box-shadow:0 20px 70px #000"><h2 style="margin:0 0 10px">Telegram Verification Required</h2><p style="color:#cbd5e1;line-height:1.5">Website ব্যবহার করতে Telegram Channel ও Group Join করে Bot থেকে Activation Code নিন।</p><button id="tg-create-challenge" style="width:100%;padding:12px;border:0;border-radius:9px;background:#229ed9;color:white;font-weight:bold">Get Verification Command</button><div id="tg-challenge-area" style="display:none;margin-top:14px"><p id="tg-open-bot"></p><p>Telegram Bot-এ এই Command পাঠান:</p><code id="tg-command" style="display:block;word-break:break-all;background:#020617;padding:12px;border-radius:8px"></code><button id="tg-copy-command" style="margin-top:8px;padding:9px 12px">Copy Command</button><p style="margin-top:14px">Bot থেকে পাওয়া ৮-সংখ্যার Code দিন:</p><input id="tg-code" inputmode="numeric" maxlength="8" placeholder="Activation Code" style="box-sizing:border-box;width:100%;padding:12px;border-radius:8px;border:1px solid #475569;background:#020617;color:white"><button id="tg-submit-code" style="width:100%;padding:12px;margin-top:10px;border:0;border-radius:9px;background:#16a34a;color:white;font-weight:bold">Verify Account</button></div><p id="tg-error" style="color:#fca5a5"></p><p style="color:#94a3b8;font-size:12px">Verification is one-time. One Telegram account can link to only one website account.</p></div>`;
-    document.body.appendChild(wrap);
-    let command="";
-    document.getElementById("tg-create-challenge").onclick=async()=>{
-      const b=document.getElementById("tg-create-challenge"); b.disabled=true;
-      try { const r=await fetch("/api/auth/telegram/challenge",{method:"POST"}).then(x=>x.json()); if(!r.ok) throw new Error(r.error||"Could not create request"); if(!r.bot_configured) throw new Error("Telegram bot is not configured by admin yet."); command="/verify "+r.challenge; document.getElementById("tg-command").textContent=command; document.getElementById("tg-challenge-area").style.display="block"; document.getElementById("tg-open-bot").innerHTML=r.bot_username ? `<a href="https://t.me/${encodeURIComponent(r.bot_username)}" target="_blank" rel="noopener" style="color:#7dd3fc">Open @${r.bot_username} Telegram Bot</a>` : "Open the Guild Glory Telegram Bot manually"; } catch(e){document.getElementById("tg-error").textContent=e.message;} finally{b.disabled=false;}
+    const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+    const st=document.createElement("style");
+    st.textContent=`
+@keyframes tgxFade{from{opacity:0}to{opacity:1}}
+@keyframes tgxIn{from{opacity:0;transform:translateY(26px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes tgxSheet{from{transform:translateY(100%)}to{transform:none}}
+@keyframes tgxShake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-7px)}40%,60%{transform:translateX(7px)}}
+@keyframes tgxSpin{to{transform:rotate(360deg)}}
+@keyframes tgxDraw{to{stroke-dashoffset:0}}
+@keyframes tgxGlow{from{box-shadow:0 0 0 0 rgba(52,211,153,.5)}to{box-shadow:0 0 0 38px rgba(52,211,153,0)}}
+@keyframes tgxUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.tgx{position:fixed;inset:0;z-index:999999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(4,4,6,.84);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);animation:tgxFade .35s ease both}
+.tgx-card{position:relative;width:100%;max-width:440px;overflow:hidden;border-radius:26px;padding:22px 22px 16px;background:radial-gradient(120% 60% at 0% 0%,rgba(42,171,238,.14),transparent 60%),radial-gradient(90% 50% at 100% 0%,rgba(255,61,84,.1),transparent 60%),#0c0c0f;border:1px solid var(--line-2,rgba(255,255,255,.16));box-shadow:0 40px 90px -30px #000;animation:tgxIn .6s var(--ease,cubic-bezier(.2,.8,.2,1)) both}
+.tgx-head{display:flex;align-items:center;gap:14px}
+.tgx-logo{flex:0 0 auto;width:50px;height:50px;border-radius:16px;display:grid;place-items:center;font-size:27px;color:#fff;background:linear-gradient(135deg,#37bbfe,#007dbb);box-shadow:0 10px 28px -10px #2aabee}
+.tgx h2{font-size:19px;font-weight:800;letter-spacing:-.01em;color:#fff}
+.tgx h3{font-size:15px;font-weight:700;color:#fff;margin-bottom:12px}
+.tgx p,.tgx-hint{font-size:13px;color:var(--dim,#a1a1aa);line-height:1.5}
+.tgx-rail{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:20px 0 18px}
+.tgx-seg i{display:block;height:4px;border-radius:4px;background:rgba(255,255,255,.1);position:relative;overflow:hidden}
+.tgx-seg i::after{content:"";position:absolute;inset:0;border-radius:4px;background:linear-gradient(90deg,#2aabee,#5eead4);transform:scaleX(0);transform-origin:left;transition:transform .5s var(--ease,ease)}
+.tgx-seg.on i::after{transform:none}
+.tgx-seg span{display:block;margin-top:6px;font-size:11.5px;font-weight:600;color:var(--muted,#6b6b75);transition:color .3s}
+.tgx-seg.now span{color:#fff}
+.tgx-view{overflow:hidden;margin:0 -22px;padding:0 22px}
+.tgx-steps{display:flex;align-items:flex-start;transition:transform .5s var(--ease,ease),height .4s var(--ease,ease)}
+.tgx-pane{flex:0 0 100%;min-width:0;padding:2px 2px 4px}
+.tgx-chip{display:flex;align-items:center;gap:8px;padding:10px 12px;margin-bottom:14px;border-radius:12px;background:rgba(42,171,238,.1);border:1px solid rgba(42,171,238,.28);font-size:13px;color:#cfeeff}
+.tgx-chip b{color:#fff;word-break:break-all}
+.tgx-list{list-style:none;display:grid;gap:10px;margin-bottom:18px}
+.tgx-list li{display:flex;align-items:center;gap:12px;font-size:13.5px;color:#e4e4e7}
+.tgx-list i{flex:0 0 auto;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:13px;color:#2aabee;background:rgba(42,171,238,.12)}
+.tgx-btn{position:relative;display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:48px;padding:12px 16px;border-radius:14px;font-size:14px;font-weight:800;text-decoration:none;transition:transform .2s var(--ease,ease),box-shadow .25s,opacity .2s}
+.tgx-btn:hover:not(:disabled){transform:translateY(-1px)}
+.tgx-btn:active:not(:disabled){transform:scale(.98)}
+.tgx-btn:disabled{opacity:.45;cursor:not-allowed}
+.tgx-btn.pri{background:linear-gradient(120deg,#ff3d54,#ff7a45 48%,#ffb547);color:#140607;box-shadow:0 14px 34px -14px rgba(255,61,84,.9)}
+.tgx-btn.tg{background:linear-gradient(135deg,#37bbfe,#1d93d2);color:#031018;box-shadow:0 14px 34px -14px rgba(42,171,238,.9);margin-top:12px}
+.tgx-btn.ghost{margin-top:10px;background:rgba(255,255,255,.06);border:1px solid var(--line-2,rgba(255,255,255,.16));color:#fff}
+.tgx-btn.busy{pointer-events:none}
+.tgx-btn.busy span{opacity:0}
+.tgx-btn.busy::after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;border:2.5px solid rgba(20,6,7,.25);border-top-color:#140607;animation:tgxSpin .7s linear infinite}
+.tgx-cmd{display:flex;align-items:stretch;gap:8px;padding:6px 6px 6px 14px;border-radius:14px;background:rgba(0,0,0,.45);border:1px solid var(--line-2,rgba(255,255,255,.16))}
+.tgx-cmd code{flex:1;min-width:0;align-self:center;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12.5px;color:#7dd3fc;word-break:break-all;line-height:1.45}
+.tgx-copy{flex:0 0 auto;display:flex;align-items:center;gap:7px;min-height:40px;padding:0 13px;border-radius:10px;font-size:12.5px;font-weight:700;background:rgba(255,255,255,.08);color:#fff;transition:background .2s,color .2s}
+.tgx-copy.done{background:rgba(52,211,153,.18);color:#6ee7b7}
+.tgx-time{display:flex;align-items:center;gap:9px;margin:12px 2px 0;font-size:12.5px;color:var(--dim,#a1a1aa)}
+.tgx-time b{color:#fff;font-variant-numeric:tabular-nums}
+.tgx-time svg{width:22px;height:22px;transform:rotate(-90deg)}
+.tgx-time circle{fill:none;stroke-width:3}
+.tgx-time .bg{stroke:rgba(255,255,255,.1)}
+.tgx-time .fg{stroke:#2aabee;stroke-linecap:round;stroke-dasharray:69.1;transition:stroke-dashoffset .5s linear}
+.tgx-hint{margin:12px 2px 0}
+.tgx-code{display:grid;grid-template-columns:repeat(4,1fr) 12px repeat(4,1fr);gap:6px;margin:4px 0 12px}
+.tgx-code em{align-self:center;height:2px;background:rgba(255,255,255,.2);border-radius:2px}
+.tgx-code.shake{animation:tgxShake .5s}
+.tgx-d{width:100%;height:54px;padding:0;text-align:center;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:22px;font-weight:700;color:#fff;caret-color:#2aabee;border-radius:12px;background:rgba(0,0,0,.4);border:1px solid var(--line-2,rgba(255,255,255,.16));transition:border-color .2s,background .2s,box-shadow .2s,transform .15s}
+.tgx-d:valid{border-color:rgba(255,255,255,.34);background:rgba(42,171,238,.09);transform:translateY(-1px)}
+.tgx-d:focus{outline:0;border-color:#2aabee;box-shadow:0 0 0 3px rgba(42,171,238,.25)}
+.tgx-code.err .tgx-d{border-color:#f87171}
+.tgx-msg{min-height:0;font-size:13px;line-height:1.45;color:#fca5a5}
+.tgx-msg:not(:empty){margin:0 2px 12px;animation:tgxUp .25s ease both}
+.tgx-link{display:block;margin:12px auto 0;padding:6px 10px;font-size:12.5px;font-weight:600;color:var(--dim,#a1a1aa);text-decoration:underline;text-underline-offset:3px}
+.tgx-link:hover{color:#fff}
+.tgx-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line,rgba(255,255,255,.08));font-size:11.5px;color:var(--muted,#6b6b75)}
+.tgx-foot .tgx-link{margin:0;padding:4px 0;white-space:nowrap}
+.tgx-okv{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#0c0c0f;opacity:0;visibility:hidden;transition:opacity .35s}
+.tgx.ok .tgx-okv{opacity:1;visibility:visible}
+.tgx-okv svg{width:104px;height:104px;margin-bottom:10px;border-radius:50%;fill:none;stroke:#34d399;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.tgx.ok .tgx-okv svg{animation:tgxGlow 1.2s .5s ease-out}
+.tgx-okv circle{stroke-dasharray:277;stroke-dashoffset:277}
+.tgx-okv path{stroke-dasharray:70;stroke-dashoffset:70}
+.tgx.ok .tgx-okv circle{animation:tgxDraw .6s .15s ease forwards}
+.tgx.ok .tgx-okv path{animation:tgxDraw .4s .65s ease forwards}
+@media(max-width:560px){
+  .tgx{align-items:flex-end;padding:0}
+  .tgx-card{max-width:none;border-radius:26px 26px 0 0;padding-bottom:max(16px,env(safe-area-inset-bottom));animation:tgxSheet .55s var(--ease,cubic-bezier(.2,.8,.2,1)) both}
+  .tgx-d{height:48px;font-size:20px}
+}
+@media(prefers-reduced-motion:reduce){.tgx,.tgx *{animation-duration:.01ms!important;transition-duration:.01ms!important}}`;
+    document.head.appendChild(st);
+
+    const digits=Array.from({length:8},(_,i)=>(i===4?'<em></em>':'')+'<input class="tgx-d" type="text" inputmode="numeric" maxlength="1" pattern="[0-9]" required autocomplete="off" aria-label="Digit '+(i+1)+' of 8">').join("");
+    const root=document.createElement("div");
+    root.className="tgx"; root.id="tg-verify-gate";
+    root.innerHTML=`
+<div class="tgx-card" role="dialog" aria-modal="true" aria-labelledby="tgx-title">
+  <div class="tgx-head"><div class="tgx-logo"><i class="fa-brands fa-telegram"></i></div>
+    <div><h2 id="tgx-title">Verify your Telegram</h2><p>One-time check. It takes about a minute.</p></div></div>
+  <div class="tgx-rail"><div class="tgx-seg"><i></i><span>Start</span></div><div class="tgx-seg"><i></i><span>Send to bot</span></div><div class="tgx-seg"><i></i><span>Enter code</span></div></div>
+  <div class="tgx-view"><div class="tgx-steps">
+    <section class="tgx-pane">
+      ${me.telegram_username?`<div class="tgx-chip"><i class="fa-solid fa-at"></i><span>Use the Telegram account <b>@${esc(String(me.telegram_username).replace(/^@/,""))}</b></span></div>`:""}
+      <ul class="tgx-list">
+        <li><i class="fa-solid fa-paper-plane"></i>Send one command to our Telegram bot</li>
+        <li><i class="fa-solid fa-users"></i>Join the channel and group when the bot asks</li>
+        <li><i class="fa-solid fa-key"></i>Enter the 8-digit code it sends back</li>
+      </ul>
+      <div class="tgx-msg" role="alert"></div>
+      <button type="button" class="tgx-btn pri" id="tgx-start" data-focus><span>Get my command</span></button>
+    </section>
+    <section class="tgx-pane">
+      <h3>Send this command to the bot</h3>
+      <div class="tgx-cmd"><code id="tgx-cmd"></code><button type="button" class="tgx-copy" id="tgx-copy" data-focus><i class="fa-regular fa-copy"></i><span>Copy</span></button></div>
+      <div class="tgx-time"><svg viewBox="0 0 28 28" aria-hidden="true"><circle class="bg" cx="14" cy="14" r="11"/><circle class="fg" id="tgx-ring" cx="14" cy="14" r="11"/></svg><span>Expires in <b id="tgx-time">10:00</b></span></div>
+      <a class="tgx-btn tg" id="tgx-open" target="_blank" rel="noopener" hidden><i class="fa-brands fa-telegram"></i><b>Open bot</b></a>
+      <p class="tgx-hint">In the bot, tap Join Channel, Join Group, then Verify Membership.</p>
+      <button type="button" class="tgx-btn ghost" id="tgx-next">I have my code</button>
+    </section>
+    <section class="tgx-pane">
+      <h3>Enter your activation code</h3>
+      <div class="tgx-code" id="tgx-code">${digits}</div>
+      <div class="tgx-msg" role="alert"></div>
+      <button type="button" class="tgx-btn pri" id="tgx-submit" disabled><span>Verify account</span></button>
+      <button type="button" class="tgx-link" id="tgx-back">Back to the command</button>
+    </section>
+  </div></div>
+  <div class="tgx-foot"><span>One Telegram account links to one website account.</span><button type="button" class="tgx-link" id="tgx-out">Switch account</button></div>
+  <div class="tgx-okv" aria-live="polite"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><path d="M30 52l14 14 27-30"/></svg><h3>Telegram verified</h3><p>Opening your dashboard…</p></div>
+</div>`;
+    document.body.appendChild(root);
+
+    const $=s=>root.querySelector(s);
+    const steps=$(".tgx-steps"), panes=[...root.querySelectorAll(".tgx-pane")], segs=[...root.querySelectorAll(".tgx-seg")], ds=[...root.querySelectorAll(".tgx-d")];
+    let step=0, cmd="", end=0, total=600000, tm=null, busy=false;
+
+    const fit=()=>{steps.style.height=panes[step].offsetHeight+"px"};
+    if(window.ResizeObserver){const ro=new ResizeObserver(fit);panes.forEach(p=>ro.observe(p));}
+    function go(n){
+      step=n; steps.style.transform="translateX(-"+(n*100)+"%)";
+      panes.forEach((p,i)=>{p.inert=i!==n;p.setAttribute("aria-hidden",i!==n);});
+      segs.forEach((s,i)=>{s.classList.toggle("on",i<=n);s.classList.toggle("now",i===n);});
+      fit();
+      setTimeout(()=>{const f=panes[n].querySelector("[data-focus]")||ds[0];if(n===2)ds[0].focus({preventScroll:true});else f&&f.focus({preventScroll:true});},400);
+    }
+    const setMsg=(i,t)=>{panes[i].querySelector(".tgx-msg").textContent=t||"";};
+    const netErr="Couldn't reach the server. Check your connection and try again.";
+    const val=()=>ds.map(d=>d.value).join("");
+    const sync=()=>{$("#tgx-submit").disabled=busy||val().length!==8;};
+
+    function tick(){
+      const left=Math.max(0,end-Date.now()), s=Math.ceil(left/1000);
+      $("#tgx-time").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+      $("#tgx-ring").style.strokeDashoffset=String(69.1*(1-left/total));
+      if(!left){clearInterval(tm);if(step===1){go(0);setMsg(0,"That request expired. Get a new command to continue.");}}
+    }
+
+    async function start(){
+      const b=$("#tgx-start"); b.classList.add("busy"); b.disabled=true; setMsg(0,"");
+      try{
+        const r=await fetch("/api/auth/telegram/challenge",{method:"POST"}).then(x=>x.json());
+        if(!r.ok) throw new Error(r.error||"Could not create a verification request.");
+        if(!r.bot_configured) throw new Error("The Telegram bot isn't set up yet. Ask an admin to finish the setup.");
+        cmd="/verify "+r.challenge; $("#tgx-cmd").textContent=cmd;
+        const ob=$("#tgx-open");
+        if(r.bot_username){ob.href="https://t.me/"+encodeURIComponent(r.bot_username);ob.querySelector("b").textContent="Open @"+r.bot_username;ob.hidden=false;}else{ob.hidden=true;}
+        total=(Number(r.expires_in)||600)*1000; end=Date.now()+total;
+        clearInterval(tm); tick(); tm=setInterval(tick,500);
+        go(1);
+      }catch(e){ setMsg(0,e instanceof TypeError?netErr:(e.message||netErr)); }
+      finally{ b.classList.remove("busy"); b.disabled=false; }
+    }
+    $("#tgx-start").onclick=start;
+
+    $("#tgx-copy").onclick=async()=>{
+      const b=$("#tgx-copy"), lab=b.querySelector("span"); let ok=false;
+      try{await navigator.clipboard.writeText(cmd);ok=true;}catch(e){
+        const t=document.createElement("textarea");t.value=cmd;t.style.cssText="position:fixed;opacity:0";document.body.appendChild(t);t.select();
+        try{ok=document.execCommand("copy");}catch(_){} t.remove();
+      }
+      b.classList.toggle("done",ok); lab.textContent=ok?"Copied":"Copy failed";
+      setTimeout(()=>{b.classList.remove("done");lab.textContent="Copy";},1800);
     };
-    document.getElementById("tg-copy-command").onclick=()=>navigator.clipboard?.writeText(command);
-    document.getElementById("tg-submit-code").onclick=async()=>{
-      const code=document.getElementById("tg-code").value.trim();
-      try { const r=await fetch("/api/auth/telegram/confirm",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code})}).then(x=>x.json()); if(!r.ok) throw new Error(r.error||"Verification failed"); location.reload(); } catch(e){document.getElementById("tg-error").textContent=e.message;}
-    };
+    $("#tgx-next").onclick=()=>go(2);
+    $("#tgx-back").onclick=()=>{ if(end&&Date.now()>=end){go(0);setMsg(0,"That request expired. Get a new command to continue.");} else go(1); };
+    $("#tgx-out").onclick=async()=>{try{await fetch("/api/auth/logout",{method:"POST"});}catch(e){} location.href="/login";};
+
+    function fill(str){
+      const n=str.replace(/\D/g,"").slice(0,8); if(!n) return;
+      ds.forEach(d=>d.value=""); [...n].forEach((c,i)=>ds[i].value=c);
+      ds[Math.min(n.length,7)].focus(); sync(); if(val().length===8) submit();
+    }
+    ds.forEach((d,i)=>{
+      d.addEventListener("input",()=>{
+        const v=d.value.replace(/\D/g,""); d.value=v.slice(-1);
+        $("#tgx-code").classList.remove("err");
+        if(v&&i<7) ds[i+1].focus();
+        sync(); if(v&&val().length===8) submit();
+      });
+      d.addEventListener("keydown",e=>{
+        if(e.key==="Backspace"&&!d.value&&i>0){ds[i-1].value="";ds[i-1].focus();sync();e.preventDefault();}
+        else if(e.key==="ArrowLeft"&&i>0){ds[i-1].focus();e.preventDefault();}
+        else if(e.key==="ArrowRight"&&i<7){ds[i+1].focus();e.preventDefault();}
+        else if(e.key==="Enter"&&val().length===8){submit();}
+      });
+      d.addEventListener("focus",()=>d.select());
+      d.addEventListener("paste",e=>{e.preventDefault();fill((e.clipboardData||window.clipboardData).getData("text"));});
+    });
+
+    async function submit(){
+      const code=val(); if(busy||code.length!==8) return;
+      busy=true; sync(); $("#tgx-submit").classList.add("busy"); setMsg(2,"");
+      try{
+        const r=await fetch("/api/auth/telegram/confirm",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code})}).then(x=>x.json());
+        if(!r.ok) throw new Error(r.error||"Verification failed. Check the code and try again.");
+        clearInterval(tm); root.classList.add("ok"); setTimeout(()=>location.reload(),1900);
+      }catch(e){
+        const w=$("#tgx-code"); w.classList.remove("shake"); void w.offsetWidth; w.classList.add("shake","err");
+        ds.forEach(d=>d.value=""); setMsg(2,e instanceof TypeError?netErr:(e.message||netErr)); ds[0].focus();
+      }finally{ busy=false; $("#tgx-submit").classList.remove("busy"); sync(); }
+    }
+    $("#tgx-submit").onclick=submit;
+
+    go(0);
   } catch(e) { console.error("Telegram verification gate",e); }
 })();
 </script>
