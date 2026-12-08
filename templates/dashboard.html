@@ -2047,33 +2047,33 @@ loadMe().then(()=>{ loadBots(); checkNotices(); });
 @keyframes tgxGlow{from{box-shadow:0 0 0 0 rgba(52,211,153,.5)}to{box-shadow:0 0 0 38px rgba(52,211,153,0)}}
 @keyframes tgxUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .tgx{position:fixed;inset:0;z-index:999999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(4,4,6,.84);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);animation:tgxFade .35s ease both}
-.tgx-card{position:relative;width:100%;max-width:440px;overflow:hidden;border-radius:26px;padding:22px 22px 16px;background:radial-gradient(120% 60% at 0% 0%,rgba(42,171,238,.14),transparent 60%),radial-gradient(90% 50% at 100% 0%,rgba(255,61,84,.1),transparent 60%),#0c0c0f;border:1px solid var(--line-2,rgba(255,255,255,.16));box-shadow:0 40px 90px -30px #000;animation:tgxIn .6s var(--ease,cubic-bezier(.2,.8,.2,1)) both}
-.tgx-head{display:flex;align-items:center;gap:14px}
-.tgx-logo{flex:0 0 auto;width:50px;height:50px;border-radius:16px;display:grid;place-items:center;font-size:27px;color:#fff;background:linear-gradient(135deg,#37bbfe,#007dbb);box-shadow:0 10px 28px -10px #2aabee}
-.tgx h2{font-size:19px;font-weight:800;letter-spacing:-.01em;color:#fff}
-.tgx h3{font-size:15px;font-weight:700;color:#fff;margin-bottom:12px}
+.tgx-card{position:relative;width:100%;max-width:420px;overflow:hidden;border-radius:26px;padding:18px 16px 14px;background:radial-gradient(120% 60% at 0% 0%,rgba(42,171,238,.14),transparent 60%),radial-gradient(90% 50% at 100% 0%,rgba(255,61,84,.1),transparent 60%),#0c0c0f;border:1px solid var(--line-2,rgba(255,255,255,.16));box-shadow:0 40px 90px -30px #000;animation:tgxIn .6s var(--ease,cubic-bezier(.2,.8,.2,1)) both}
+.tgx-head{display:flex;align-items:center;gap:12px;padding:0 6px}
+.tgx-logo{flex:0 0 auto;width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-size:23px;color:#fff;background:linear-gradient(135deg,#37bbfe,#007dbb);box-shadow:0 10px 28px -10px #2aabee}
+.tgx h2{font-size:17px;font-weight:800;letter-spacing:-.01em;color:#fff}
+.tgx h3{font-size:15px;font-weight:700;color:#fff;margin-bottom:10px}
 .tgx p,.tgx-hint{font-size:13px;color:var(--dim,#a1a1aa);line-height:1.5}
-.tgx-rail{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:20px 0 18px}
+.tgx-rail{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:14px 6px 12px}
 .tgx-seg i{display:block;height:4px;border-radius:4px;background:rgba(255,255,255,.1);position:relative;overflow:hidden}
 .tgx-seg i::after{content:"";position:absolute;inset:0;border-radius:4px;background:linear-gradient(90deg,#2aabee,#5eead4);transform:scaleX(0);transform-origin:left;transition:transform .5s var(--ease,ease)}
 .tgx-seg.on i::after{transform:none}
 .tgx-seg span{display:block;margin-top:6px;font-size:11.5px;font-weight:600;color:var(--muted,#6b6b75);transition:color .3s}
 .tgx-seg.now span{color:#fff}
-.tgx-view{overflow:hidden;margin:0 -22px;padding:0 22px}
+.tgx-view{overflow:hidden}
 .tgx-steps{display:flex;align-items:flex-start;transition:transform .5s var(--ease,ease),height .4s var(--ease,ease)}
-.tgx-pane{flex:0 0 100%;min-width:0;padding:2px 2px 4px}
+.tgx-pane{flex:0 0 100%;min-width:0;padding:2px 6px 6px}
 .tgx-chip{display:flex;align-items:center;gap:8px;padding:10px 12px;margin-bottom:14px;border-radius:12px;background:rgba(42,171,238,.1);border:1px solid rgba(42,171,238,.28);font-size:13px;color:#cfeeff}
 .tgx-chip b{color:#fff;word-break:break-all}
-.tgx-list{list-style:none;display:grid;gap:10px;margin-bottom:18px}
+.tgx-list{list-style:none;display:grid;gap:8px;margin-bottom:14px}
 .tgx-list li{display:flex;align-items:center;gap:12px;font-size:13.5px;color:#e4e4e7}
-.tgx-list i{flex:0 0 auto;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:13px;color:#2aabee;background:rgba(42,171,238,.12)}
-.tgx-btn{position:relative;display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:48px;padding:12px 16px;border-radius:14px;font-size:14px;font-weight:800;text-decoration:none;transition:transform .2s var(--ease,ease),box-shadow .25s,opacity .2s}
+.tgx-list i{flex:0 0 auto;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-size:13px;color:#2aabee;background:rgba(42,171,238,.12)}
+.tgx-btn{position:relative;display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:44px;padding:10px 16px;border-radius:14px;font-size:14px;font-weight:800;text-decoration:none;transition:transform .2s var(--ease,ease),box-shadow .25s,opacity .2s}
 .tgx-btn:hover:not(:disabled){transform:translateY(-1px)}
 .tgx-btn:active:not(:disabled){transform:scale(.98)}
 .tgx-btn:disabled{opacity:.45;cursor:not-allowed}
 .tgx-btn.pri{background:linear-gradient(120deg,#ff3d54,#ff7a45 48%,#ffb547);color:#140607;box-shadow:0 14px 34px -14px rgba(255,61,84,.9)}
-.tgx-btn.tg{background:linear-gradient(135deg,#37bbfe,#1d93d2);color:#031018;box-shadow:0 14px 34px -14px rgba(42,171,238,.9);margin-top:12px}
-.tgx-btn.ghost{margin-top:10px;background:rgba(255,255,255,.06);border:1px solid var(--line-2,rgba(255,255,255,.16));color:#fff}
+.tgx-btn.tg{background:linear-gradient(135deg,#37bbfe,#1d93d2);color:#031018;box-shadow:0 14px 34px -14px rgba(42,171,238,.9);margin-top:10px}
+.tgx-btn.ghost{margin-top:8px;background:rgba(255,255,255,.06);border:1px solid var(--line-2,rgba(255,255,255,.16));color:#fff}
 .tgx-btn.busy{pointer-events:none}
 .tgx-btn.busy span{opacity:0}
 .tgx-btn.busy::after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;border:2.5px solid rgba(20,6,7,.25);border-top-color:#140607;animation:tgxSpin .7s linear infinite}
@@ -2087,7 +2087,7 @@ loadMe().then(()=>{ loadBots(); checkNotices(); });
 .tgx-time circle{fill:none;stroke-width:3}
 .tgx-time .bg{stroke:rgba(255,255,255,.1)}
 .tgx-time .fg{stroke:#2aabee;stroke-linecap:round;stroke-dasharray:69.1;transition:stroke-dashoffset .5s linear}
-.tgx-hint{margin:12px 2px 0}
+.tgx-hint{margin:10px 2px 10px;font-size:12.5px}
 .tgx-code{display:grid;grid-template-columns:repeat(4,1fr) 12px repeat(4,1fr);gap:6px;margin:4px 0 12px}
 .tgx-code em{align-self:center;height:2px;background:rgba(255,255,255,.2);border-radius:2px}
 .tgx-code.shake{animation:tgxShake .5s}
@@ -2099,7 +2099,7 @@ loadMe().then(()=>{ loadBots(); checkNotices(); });
 .tgx-msg:not(:empty){margin:0 2px 12px;animation:tgxUp .25s ease both}
 .tgx-link{display:block;margin:12px auto 0;padding:6px 10px;font-size:12.5px;font-weight:600;color:var(--dim,#a1a1aa);text-decoration:underline;text-underline-offset:3px}
 .tgx-link:hover{color:#fff}
-.tgx-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line,rgba(255,255,255,.08));font-size:11.5px;color:var(--muted,#6b6b75)}
+.tgx-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 6px 0;padding-top:10px;border-top:1px solid var(--line,rgba(255,255,255,.08));font-size:11.5px;color:var(--muted,#6b6b75)}
 .tgx-foot .tgx-link{margin:0;padding:4px 0;white-space:nowrap}
 .tgx-okv{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#0c0c0f;opacity:0;visibility:hidden;transition:opacity .35s}
 .tgx.ok .tgx-okv{opacity:1;visibility:visible}
@@ -2112,7 +2112,10 @@ loadMe().then(()=>{ loadBots(); checkNotices(); });
 @media(max-width:560px){
   .tgx{align-items:flex-end;padding:0}
   .tgx-card{max-width:none;border-radius:26px 26px 0 0;padding-bottom:max(16px,env(safe-area-inset-bottom));animation:tgxSheet .55s var(--ease,cubic-bezier(.2,.8,.2,1)) both}
-  .tgx-d{height:48px;font-size:20px}
+  .tgx-d{height:46px;font-size:20px}
+  .tgx-copy:not(.fb) span{display:none}
+  .tgx-copy{padding:0 12px}
+  .tgx-cmd code{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){.tgx,.tgx *{animation-duration:.01ms!important;transition-duration:.01ms!important}}`;
     document.head.appendChild(st);
@@ -2123,7 +2126,7 @@ loadMe().then(()=>{ loadBots(); checkNotices(); });
     root.innerHTML=`
 <div class="tgx-card" role="dialog" aria-modal="true" aria-labelledby="tgx-title">
   <div class="tgx-head"><div class="tgx-logo"><i class="fa-brands fa-telegram"></i></div>
-    <div><h2 id="tgx-title">Verify your Telegram</h2><p>One-time check. It takes about a minute.</p></div></div>
+    <div><h2 id="tgx-title">Verify your Telegram</h2><p>One-time check, about a minute.</p></div></div>
   <div class="tgx-rail"><div class="tgx-seg"><i></i><span>Start</span></div><div class="tgx-seg"><i></i><span>Send to bot</span></div><div class="tgx-seg"><i></i><span>Enter code</span></div></div>
   <div class="tgx-view"><div class="tgx-steps">
     <section class="tgx-pane">
@@ -2152,7 +2155,7 @@ loadMe().then(()=>{ loadBots(); checkNotices(); });
       <button type="button" class="tgx-link" id="tgx-back">Back to the command</button>
     </section>
   </div></div>
-  <div class="tgx-foot"><span>One Telegram account links to one website account.</span><button type="button" class="tgx-link" id="tgx-out">Switch account</button></div>
+  <div class="tgx-foot"><span>One Telegram account per website account.</span><button type="button" class="tgx-link" id="tgx-out">Switch account</button></div>
   <div class="tgx-okv" aria-live="polite"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><path d="M30 52l14 14 27-30"/></svg><h3>Telegram verified</h3><p>Opening your dashboard…</p></div>
 </div>`;
     document.body.appendChild(root);
@@ -2168,7 +2171,7 @@ loadMe().then(()=>{ loadBots(); checkNotices(); });
       panes.forEach((p,i)=>{p.inert=i!==n;p.setAttribute("aria-hidden",i!==n);});
       segs.forEach((s,i)=>{s.classList.toggle("on",i<=n);s.classList.toggle("now",i===n);});
       fit();
-      setTimeout(()=>{const f=panes[n].querySelector("[data-focus]")||ds[0];if(n===2)ds[0].focus({preventScroll:true});else f&&f.focus({preventScroll:true});},400);
+      if(n===2)setTimeout(()=>ds[0].focus({preventScroll:true}),400);
     }
     const setMsg=(i,t)=>{panes[i].querySelector(".tgx-msg").textContent=t||"";};
     const netErr="Couldn't reach the server. Check your connection and try again.";
@@ -2205,8 +2208,8 @@ loadMe().then(()=>{ loadBots(); checkNotices(); });
         const t=document.createElement("textarea");t.value=cmd;t.style.cssText="position:fixed;opacity:0";document.body.appendChild(t);t.select();
         try{ok=document.execCommand("copy");}catch(_){} t.remove();
       }
-      b.classList.toggle("done",ok); lab.textContent=ok?"Copied":"Copy failed";
-      setTimeout(()=>{b.classList.remove("done");lab.textContent="Copy";},1800);
+      b.classList.toggle("done",ok); b.classList.add("fb"); lab.textContent=ok?"Copied":"Copy failed";
+      setTimeout(()=>{b.classList.remove("done","fb");lab.textContent="Copy";},1800);
     };
     $("#tgx-next").onclick=()=>go(2);
     $("#tgx-back").onclick=()=>{ if(end&&Date.now()>=end){go(0);setMsg(0,"That request expired. Get a new command to continue.");} else go(1); };
