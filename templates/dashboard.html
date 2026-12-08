@@ -2099,6 +2099,7 @@ loadMe().then(()=>{ loadBots(); checkNotices(); });
 .tgx-msg:not(:empty){margin:0 2px 12px;animation:tgxUp .25s ease both}
 .tgx-link{display:block;margin:12px auto 0;padding:6px 10px;font-size:12.5px;font-weight:600;color:var(--dim,#a1a1aa);text-decoration:underline;text-underline-offset:3px}
 .tgx-link:hover{color:#fff}
+.tgx-link.tgx-paste{margin:0 auto 10px;color:#7dd3fc;text-decoration:none}
 .tgx-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 6px 0;padding-top:10px;border-top:1px solid var(--line,rgba(255,255,255,.08));font-size:11.5px;color:var(--muted,#6b6b75)}
 .tgx-foot .tgx-link{margin:0;padding:4px 0;white-space:nowrap}
 .tgx-okv{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#0c0c0f;opacity:0;visibility:hidden;transition:opacity .35s}
@@ -2150,6 +2151,7 @@ loadMe().then(()=>{ loadBots(); checkNotices(); });
     <section class="tgx-pane">
       <h3>Enter your activation code</h3>
       <div class="tgx-code" id="tgx-code">${digits}</div>
+      <button type="button" class="tgx-link tgx-paste" id="tgx-paste"><i class="fa-regular fa-clipboard"></i> Paste code from clipboard</button>
       <div class="tgx-msg" role="alert"></div>
       <button type="button" class="tgx-btn pri" id="tgx-submit" disabled><span>Verify account</span></button>
       <button type="button" class="tgx-link" id="tgx-back">Back to the command</button>
@@ -2171,7 +2173,7 @@ loadMe().then(()=>{ loadBots(); checkNotices(); });
       panes.forEach((p,i)=>{p.inert=i!==n;p.setAttribute("aria-hidden",i!==n);});
       segs.forEach((s,i)=>{s.classList.toggle("on",i<=n);s.classList.toggle("now",i===n);});
       fit();
-      if(n===2)setTimeout(()=>ds[0].focus({preventScroll:true}),400);
+      if(n===2){peek(false);setTimeout(()=>ds[0].focus({preventScroll:true}),400);}
     }
     const setMsg=(i,t)=>{panes[i].querySelector(".tgx-msg").textContent=t||"";};
     const netErr="Couldn't reach the server. Check your connection and try again.";
@@ -2245,10 +2247,26 @@ loadMe().then(()=>{ loadBots(); checkNotices(); });
         if(!r.ok) throw new Error(r.error||"Verification failed. Check the code and try again.");
         clearInterval(tm); root.classList.add("ok"); setTimeout(()=>location.reload(),1900);
       }catch(e){
-        const w=$("#tgx-code"); w.classList.remove("shake"); void w.offsetWidth; w.classList.add("shake","err");
+        tried.add(code); const w=$("#tgx-code"); w.classList.remove("shake"); void w.offsetWidth; w.classList.add("shake","err");
         ds.forEach(d=>d.value=""); setMsg(2,e instanceof TypeError?netErr:(e.message||netErr)); ds[0].focus();
       }finally{ busy=false; $("#tgx-submit").classList.remove("busy"); sync(); }
     }
+    const tried=new Set(); let lastPeek=0;
+    async function peek(manual){
+      if(!navigator.clipboard||!navigator.clipboard.readText){ if(manual) setMsg(2,"This browser can't read the clipboard. Long-press a box and paste instead."); return; }
+      if(!manual){ if(busy||val().length||Date.now()-lastPeek<1500) return; lastPeek=Date.now(); }
+      try{
+        const m=String(await navigator.clipboard.readText()||"").match(/(?:^|\D)(\d{8})(?:\D|$)/);
+        if(!m){ if(manual) setMsg(2,"No 8-digit code in your clipboard. Copy it from the bot first."); return; }
+        if(!manual&&tried.has(m[1])) return;
+        if(step<2){ go(2); return; }
+        setMsg(2,""); fill(m[1]);
+      }catch(e){ if(manual) setMsg(2,"Allow clipboard access, or long-press a box and paste."); }
+    }
+    $("#tgx-paste").onclick=()=>peek(true);
+    const back2=()=>{ if(step>=1&&!root.classList.contains("ok")) peek(false); };
+    document.addEventListener("visibilitychange",()=>{ if(!document.hidden) back2(); });
+    window.addEventListener("focus",back2);
     $("#tgx-submit").onclick=submit;
 
     go(0);
