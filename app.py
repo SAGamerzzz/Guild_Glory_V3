@@ -535,12 +535,12 @@ def _current_user(request):
 
 
 def load_app_settings() -> dict:
-    defaults = {"nickname_prefixes": ["A!M", "AlM", "AI?"], "nickname_attempts": 1, "max_squads_per_user": 2}
+    defaults = {"nickname_prefixes": ["AIM", "JXE", "GLY"], "nickname_attempts": 1, "max_squads_per_user": 2}
     try:
         with open(APP_SETTINGS_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
         prefixes = data.get("nickname_prefixes", defaults["nickname_prefixes"])
-        prefixes = [str(x).strip().upper() for x in prefixes[:3]]
+        prefixes = [str(x).strip() for x in prefixes[:3]]
         while len(prefixes) < 3:
             prefixes.append(defaults["nickname_prefixes"][len(prefixes)])
         defaults["nickname_prefixes"] = prefixes
@@ -4277,12 +4277,12 @@ async def api_admin_settings(request):
         if any(k in body for k in ("nickname_prefix_1", "nickname_prefix_2", "nickname_prefix_3", "nickname_attempts")):
             cfg = load_app_settings()
             prefixes = [
-                str(body.get("nickname_prefix_1", cfg["nickname_prefixes"][0])).strip().upper(),
-                str(body.get("nickname_prefix_2", cfg["nickname_prefixes"][1])).strip().upper(),
-                str(body.get("nickname_prefix_3", cfg["nickname_prefixes"][2])).strip().upper(),
+                str(body.get("nickname_prefix_1", cfg["nickname_prefixes"][0])).strip(),
+                str(body.get("nickname_prefix_2", cfg["nickname_prefixes"][1])).strip(),
+                str(body.get("nickname_prefix_3", cfg["nickname_prefixes"][2])).strip(),
             ]
-            if any(not re.fullmatch(r"[A-Z]{3}", x) for x in prefixes) or len(set(prefixes)) != 3:
-                return aiohttp.web.json_response({"ok": False, "error": "All three nickname prefixes must be different and exactly 3 English letters."})
+            if any(len(x) != 3 for x in prefixes):
+                return aiohttp.web.json_response({"ok": False, "error": "Each nickname prefix must be exactly 3 characters."})
             cfg["nickname_prefixes"] = prefixes
             cfg["nickname_attempts"] = max(1, min(5, int(body.get("nickname_attempts", cfg["nickname_attempts"]))))
             save_app_settings(cfg)
