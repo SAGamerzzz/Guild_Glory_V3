@@ -458,6 +458,65 @@ button.dtl-btn.accent{color:var(--accent-2);background:rgba(255,181,71,.1);borde
   .guild-card,.card,.clan-hero,.glory-chart-card,.clan-map-wrap,.gc-bot-tile{contain:layout style}
 }
 
+
+/* ===== Manual Account Management ===== */
+.ma-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:2px 0 14px;border-radius:14px;background:rgba(0,0,0,.32);border:1px solid var(--line)}
+.ma-tab{display:flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:8px 10px;border-radius:11px;font-size:12px;font-weight:800;letter-spacing:.01em;color:var(--muted);transition:color .2s,background .2s,box-shadow .2s}
+.ma-tab:hover{color:var(--text)}
+.ma-tab.active{color:#140607;background:linear-gradient(120deg,#ff3d54 0%,#ff7a45 48%,#ffb547 100%);box-shadow:0 10px 24px -12px rgba(255,61,84,.8),inset 0 1px 0 rgba(255,255,255,.35)}
+.ma-pick{margin-bottom:14px}
+.ma-pane{animation:fadeIn .25s var(--ease)}
+.ma-pane .form-grid-2{margin-bottom:14px}
+.ma-pw{position:relative}
+.ma-pw input{padding-right:50px}
+.ma-eye{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:var(--dim);transition:color .2s,background .2s}
+.ma-eye:hover{color:var(--text);background:rgba(255,255,255,.07)}
+.ma-drop{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:22px 14px;margin-bottom:12px;border-radius:15px;border:1.5px dashed var(--line-2);background:rgba(0,0,0,.28);cursor:pointer;transition:border-color .2s,background .2s}
+.ma-drop:hover,.ma-drop.drag,.ma-drop:focus-within{border-color:rgba(255,181,71,.6);background:rgba(255,181,71,.06)}
+.ma-drop i{font-size:22px;color:var(--accent-2)}
+.ma-drop b{font-size:12.5px}
+.ma-drop small{font-size:11px;color:var(--dim);word-break:break-word}
+.ma-file{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.ma-fileinfo{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px 9px 12px;margin-bottom:10px;border-radius:13px;background:rgba(255,255,255,.03);border:1px solid var(--line)}
+.ma-fname{display:flex;align-items:center;gap:8px;min-width:0;font-size:12px;font-weight:700}
+.ma-fname i{color:var(--accent-2);flex-shrink:0}
+.ma-fname span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ma-detect{margin-bottom:10px;font-size:12.5px;font-weight:800}
+.ma-detect.zero{color:#fca5a5}
+.ma-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.ma-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font:800 10.5px "JetBrains Mono",monospace;color:var(--dim);background:rgba(255,255,255,.04);border:1px solid var(--line-2)}
+.ma-chip.ok{color:var(--green);background:rgba(52,211,153,.08);border-color:rgba(52,211,153,.3)}
+.ma-chip.warn{color:var(--amber);background:rgba(251,191,36,.08);border-color:rgba(251,191,36,.3)}
+.ma-chip.bad{color:#fca5a5;background:rgba(248,113,113,.08);border-color:rgba(248,113,113,.3)}
+.ma-detail{margin-bottom:12px;border-radius:13px;border:1px solid var(--line);background:rgba(0,0,0,.25);font-size:11.5px;overflow:hidden}
+.ma-detail summary{cursor:pointer;padding:10px 12px;font-weight:700;color:var(--dim);list-style:none}
+.ma-detail summary::-webkit-details-marker{display:none}
+.ma-detail[open] summary{border-bottom:1px solid var(--line)}
+.ma-list{list-style:none;max-height:200px;overflow:auto;padding:4px 12px}
+.ma-list li{display:flex;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line);min-width:0}
+.ma-list li:last-child{border-bottom:0}
+.ma-list b{flex-shrink:0;font:700 11px "JetBrains Mono",monospace;color:var(--text)}
+.ma-list span{min-width:0;color:var(--dim);word-break:break-word}
+.ma-result{margin-top:14px;padding:12px 13px;border-radius:14px;font-size:12px;border:1px solid var(--line-2);animation:rise .3s var(--ease)}
+.ma-result.ok{color:var(--green);background:rgba(52,211,153,.08);border-color:rgba(52,211,153,.3)}
+.ma-result.warn{color:var(--amber);background:rgba(251,191,36,.08);border-color:rgba(251,191,36,.3)}
+.ma-result.err{color:#fca5a5;background:rgba(248,113,113,.08);border-color:rgba(248,113,113,.3)}
+.ma-rhead{display:flex;align-items:flex-start;gap:9px}
+.ma-rhead>i{margin-top:2px;flex-shrink:0}
+.ma-rtxt{flex:1;min-width:0;font-weight:700;word-break:break-word}
+.ma-x{flex-shrink:0;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:inherit;opacity:.75}
+.ma-x:hover{opacity:1;background:rgba(255,255,255,.08)}
+.ma-result .ma-chips{margin:10px 0 0}
+.ma-rlabel{margin-top:12px;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+.ma-result .ma-list{margin-top:6px;border:1px solid rgba(255,255,255,.08);border-radius:11px;background:rgba(0,0,0,.28)}
+.ma-busy .ma-drop,.ma-busy .ma-seg{pointer-events:none}
+.ma-busy .ma-drop{opacity:.6}
+@media (max-width:600px){
+  .ma-tab{min-height:44px}
+  .ma-eye{width:40px;height:40px}
+  .ma-drop{padding:20px 12px}
+  .ma-list li{flex-direction:column;gap:2px}
+}
 </style>
 </head>
 <body>
@@ -535,26 +594,75 @@ button.dtl-btn.accent{color:var(--accent-2);background:rgba(255,181,71,.1);borde
             </button>
         </div>
 
-        <div class="card" id="manual-account-card">
-            <div class="card-head"><div class="card-ic"><i class="fa-solid fa-user-plus"></i></div><div class="card-title">Manual Account Add</div></div>
-            <div class="launch-caption"><i class="fa-solid fa-circle-info"></i><span>Add guest accounts yourself or import an accounts.json file. Accounts will be saved to your Guild list and started automatically.</span></div>
-            <div class="form-grid-3">
-                <div class="field"><label>Region</label><select id="manual-region">
-                    <option value="BD">BD - Bangladesh</option><option value="IND">IND - India</option>
-                    <option value="ID">ID - Indonesia</option><option value="ME">ME - Middle East</option>
-                    <option value="PK">PK - Pakistan</option><option value="VN">VN - Vietnam</option>
-                    <option value="TH">TH - Thailand</option><option value="BR">BR - Brazil</option><option value="NA">NA - North America</option>
-                </select></div>
-                <div class="field"><label>Guild / Clan ID</label><input id="manual-clan" type="text" inputmode="numeric" placeholder="Enter Guild ID"></div>
-                <div class="field"><label>Account UID</label><input id="manual-uid" type="text" inputmode="numeric" placeholder="Enter account UID"></div>
+        <!-- MANUAL ACCOUNT MANAGEMENT -->
+        <div class="card" id="ma-card">
+            <div class="card-head"><div class="card-ic"><i class="fa-solid fa-user-plus"></i></div><div class="card-title">Manual Account Management</div></div>
+            <div class="launch-caption"><i class="fa-solid fa-sparkles"></i><span>Add accounts to a guild one by one, or import many at once from a JSON file.</span></div>
+
+            <div class="form-grid-2">
+                <div class="field"><label for="ma-region"><i class="fa-solid fa-earth-asia"></i>Region</label>
+                    <select id="ma-region">
+                        <option value="BD">BD - Bangladesh</option>
+                        <option value="IND">IND - India</option>
+                        <option value="ID">ID - Indonesia</option>
+                        <option value="ME">ME - Middle East</option>
+                        <option value="PK">PK - Pakistan</option>
+                        <option value="VN">VN - Vietnam</option>
+                        <option value="TH">TH - Thailand</option>
+                        <option value="BR">BR - Brazil</option>
+                        <option value="NA">NA - North America</option>
+                    </select></div>
+                <div class="field"><label for="ma-guild"><i class="fa-solid fa-users"></i>Guild / Clan ID</label>
+                    <input id="ma-guild" type="text" placeholder="Enter guild ID (e.g. 3101807266)" inputmode="numeric" autocomplete="off"></div>
             </div>
-            <div class="field"><label>Account Password</label><input id="manual-password" type="text" autocomplete="off" placeholder="Enter account password"></div>
-            <button type="button" class="launch-btn" id="manual-add-btn" onclick="submitManualAccounts(false)"><i class="fa-solid fa-plus"></i> Add Account</button>
-            <div style="height:12px"></div>
-            <div class="field"><label>Import accounts.json</label><input id="manual-json-file" type="file" accept=".json,application/json"></div>
-            <button type="button" class="launch-btn" id="manual-import-btn" onclick="submitManualAccounts(true)"><i class="fa-solid fa-file-import"></i> Import JSON & Start Accounts</button>
-            <div class="msg" id="manual-account-msg" role="status" aria-live="polite"></div>
-            <div class="lf-note" style="margin-top:10px"><i class="fa-solid fa-shield-halved"></i><span>Maximum account capacity follows your Admin-configured squad limit. Duplicate UIDs are skipped.</span></div>
+            <div class="field ma-pick" id="ma-pick-wrap" hidden>
+                <label for="ma-pick"><i class="fa-solid fa-folder-open"></i>Or pick one of your guilds</label>
+                <select id="ma-pick"><option value="">Select a guild...</option></select>
+            </div>
+
+            <div class="ma-seg" role="tablist" aria-label="Add method">
+                <button type="button" class="ma-tab active" data-ma="manual" role="tab" aria-selected="true"><i class="fa-solid fa-keyboard"></i>Manual Entry</button>
+                <button type="button" class="ma-tab" data-ma="json" role="tab" aria-selected="false"><i class="fa-solid fa-file-code"></i>JSON Import</button>
+            </div>
+
+            <div class="ma-pane" id="ma-pane-manual">
+                <div class="form-grid-2">
+                    <div class="field"><label for="ma-uid"><i class="fa-solid fa-id-card"></i>UID</label>
+                        <input id="ma-uid" type="text" placeholder="e.g. 8545915698" inputmode="numeric" autocomplete="off"></div>
+                    <div class="field"><label for="ma-pass"><i class="fa-solid fa-key"></i>Password</label>
+                        <div class="ma-pw">
+                            <input id="ma-pass" type="password" placeholder="Account password" autocomplete="off">
+                            <button type="button" class="ma-eye" id="ma-eye" aria-label="Show password"><i class="fa-solid fa-eye"></i></button>
+                        </div></div>
+                </div>
+                <button type="button" class="launch-btn" id="ma-add-btn"><i class="fa-solid fa-plus"></i><span>Add Account</span></button>
+            </div>
+
+            <div class="ma-pane" id="ma-pane-json" hidden>
+                <label class="ma-drop" id="ma-drop" for="ma-file">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <b>Choose a .json file or drop it here</b>
+                    <small>[ { "uid": "...", "password": "..." } ] or { "accounts": [ ... ] }</small>
+                </label>
+                <input class="ma-file" id="ma-file" type="file" accept=".json,application/json">
+                <div class="msg" id="ma-file-msg" role="alert"></div>
+
+                <div class="ma-fileinfo" id="ma-fileinfo" hidden>
+                    <div class="ma-fname"><i class="fa-solid fa-file-code"></i><span id="ma-fname"></span></div>
+                    <button type="button" class="btn small" id="ma-file-clear"><i class="fa-solid fa-xmark"></i>Remove</button>
+                </div>
+                <div id="ma-summary" hidden>
+                    <div class="ma-detect" id="ma-detect"></div>
+                    <div class="ma-chips" id="ma-chips"></div>
+                    <details class="ma-detail" id="ma-invalid-wrap" hidden>
+                        <summary id="ma-invalid-sum"></summary>
+                        <ul class="ma-list" id="ma-invalid-list"></ul>
+                    </details>
+                </div>
+                <button type="button" class="launch-btn" id="ma-import-btn" disabled><i class="fa-solid fa-file-import"></i><span>Import Accounts</span></button>
+            </div>
+
+            <div class="ma-result" id="ma-result" role="status" aria-live="polite" hidden></div>
         </div>
 
         <div class="card">
@@ -2048,6 +2156,496 @@ document.addEventListener("visibilitychange", ()=>{
     if(document.visibilityState === "visible") loadBots();
 });
 
+/* ===== Manual Account Management ===== */
+(function(){
+    var ENDPOINT = "/api/user/manual_accounts";
+    var MAX_FILE_BYTES = 5 * 1024 * 1024;
+    var TIMEOUT_MS = 120000;
+    var card = document.getElementById("ma-card");
+    if(!card) return;
+    var $ = function(id){ return document.getElementById(id); };
+
+    var mode = "manual";
+    var busy = false;
+    var fileTok = 0;
+    var parsed = {fileName:"", valid:[], invalid:[], dupes:0};
+
+    function el(tag, cls, text){
+        var e = document.createElement(tag);
+        if(cls) e.className = cls;
+        if(text != null) e.textContent = text;
+        return e;
+    }
+    function setBtn(btn, icon, text){
+        btn.innerHTML = '<i class="fa-solid ' + icon + '"></i><span>' + text + '</span>';
+    }
+
+    /* ---------- result panel ---------- */
+    function hideResult(){
+        var box = $("ma-result");
+        box.hidden = true;
+        box.textContent = "";
+    }
+    function showResult(type, title, o){
+        o = o || {};
+        var box = $("ma-result");
+        box.className = "ma-result " + type;
+        box.textContent = "";
+        box.hidden = false;
+
+        var head = el("div", "ma-rhead");
+        head.appendChild(el("i", "fa-solid " + (type === "ok" ? "fa-circle-check" : type === "warn" ? "fa-triangle-exclamation" : "fa-circle-xmark")));
+        head.appendChild(el("div", "ma-rtxt", title));
+        var x = el("button", "ma-x");
+        x.type = "button";
+        x.setAttribute("aria-label", "Dismiss");
+        x.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+        x.addEventListener("click", hideResult);
+        head.appendChild(x);
+        box.appendChild(head);
+
+        if(o.chips && o.chips.length){
+            var chips = el("div", "ma-chips");
+            o.chips.forEach(function(c){ chips.appendChild(el("span", "ma-chip " + (c.cls || ""), c.label)); });
+            box.appendChild(chips);
+        }
+        if(o.rows && o.rows.length){
+            var LIMIT = 200;
+            box.appendChild(el("div", "ma-rlabel", o.rows.length + " failed / skipped account" + (o.rows.length === 1 ? "" : "s")));
+            var ul = el("ul", "ma-list");
+            o.rows.slice(0, LIMIT).forEach(function(r){
+                var li = el("li");
+                if(r.uid) li.appendChild(el("b", "", r.uid));
+                li.appendChild(el("span", "", r.reason || "Rejected by server"));
+                ul.appendChild(li);
+            });
+            if(o.rows.length > LIMIT){
+                var more = el("li");
+                more.appendChild(el("span", "", "+ " + (o.rows.length - LIMIT) + " more not shown"));
+                ul.appendChild(more);
+            }
+            box.appendChild(ul);
+        }
+        try{ box.scrollIntoView({block:"nearest", behavior:"smooth"}); }catch(e){}
+    }
+
+    /* ---------- response parsing ---------- */
+    function count(v){
+        if(typeof v === "number" && isFinite(v)) return v;
+        if(Array.isArray(v)) return v.length;
+        if(v && typeof v === "object") return Object.keys(v).length;
+        return null;
+    }
+    function reasonOf(o){
+        return o.error || o.reason || o.message || o.msg || o.detail || o.status || "";
+    }
+    function failureRows(d){
+        var out = [];
+        function add(uid, reason){
+            out.push({uid: uid == null ? "" : String(uid), reason: reason == null ? "" : String(reason)});
+        }
+        [d.failed, d.errors].forEach(function(src){
+            if(!src) return;
+            if(Array.isArray(src)){
+                src.forEach(function(it){
+                    if(it && typeof it === "object"){
+                        add(it.uid != null ? it.uid : (it.account != null ? it.account : it.id), reasonOf(it) || JSON.stringify(it));
+                    } else if(it != null){
+                        add("", it);
+                    }
+                });
+            } else if(typeof src === "object"){
+                Object.keys(src).forEach(function(k){
+                    var v = src[k];
+                    add(k, (v && typeof v === "object") ? (reasonOf(v) || JSON.stringify(v)) : v);
+                });
+            }
+        });
+        return out;
+    }
+
+    function handleResponse(res, data, payload){
+        var d = (data && typeof data === "object") ? data : null;
+        var added = d ? count(d.added) : null;
+        var rows = d ? failureRows(d) : [];
+        var failedN = d ? count(d.failed) : null;
+        if(failedN == null && rows.length) failedN = rows.length;
+        var total = (d && typeof d.total === "number") ? d.total : null;
+
+        var chips = [];
+        if(added != null) chips.push({cls: "ok", label: "Added " + added});
+        if(failedN != null) chips.push({cls: failedN > 0 ? "bad" : "", label: "Failed " + failedN});
+        if(total != null) chips.push({cls: "", label: "Total " + total});
+        if(d && d.group_id != null && d.group_id !== "") chips.push({cls: "", label: "Group #" + d.group_id});
+
+        var msg = d && d.message ? String(d.message) : "";
+        var err = d && d.error ? String(d.error) : "";
+
+        if(d && d.ok === true){
+            if(added === 0 && (failedN || 0) > 0){
+                showResult("warn", msg || "The request was accepted, but no accounts were added.", {chips: chips, rows: rows});
+                toast("No accounts were added", "error");
+                return {ok: true, clear: false};
+            }
+            if((failedN || 0) > 0){
+                showResult("warn", msg || "Some accounts were added, but others failed.", {chips: chips, rows: rows});
+                toast("Added " + (added == null ? "some" : added) + " - " + failedN + " failed", "info");
+                return {ok: true, clear: true};
+            }
+            showResult("ok", msg || "Accounts added successfully.", {chips: chips});
+            toast("Accounts added successfully", "success");
+            return {ok: true, clear: true};
+        }
+
+        var title = err || msg || ("Request failed" + (res && res.status ? " (HTTP " + res.status + ")" : "") + ".");
+        if(res && (res.status === 401 || res.status === 403) && !err && !msg){
+            title = "Not authorised (HTTP " + res.status + "). Your session may have expired - reload the page and sign in again.";
+        }
+        showResult("err", title, {chips: d ? chips : [], rows: rows});
+        toast("Could not add accounts", "error");
+        return {ok: false, clear: false};
+    }
+
+    /* ---------- busy state ---------- */
+    function activeBtn(){ return mode === "manual" ? $("ma-add-btn") : $("ma-import-btn"); }
+    function setBusy(b, label){
+        card.classList.toggle("ma-busy", b);
+        card.setAttribute("aria-busy", b ? "true" : "false");
+        var ctrls = card.querySelectorAll("input,select,button");
+        for(var i = 0; i < ctrls.length; i++) ctrls[i].disabled = b;
+        if(b){
+            setBtn(activeBtn(), "fa-spinner", label || "Working...");
+        } else {
+            setBtn($("ma-add-btn"), "fa-plus", "Add Account");
+            renderJson();
+        }
+    }
+
+    /* ---------- submit ---------- */
+    function readTarget(){
+        var guild = $("ma-guild").value.trim();
+        var region = $("ma-region").value;
+        if(!/^\d+$/.test(guild)){
+            showResult("err", "Enter a valid Guild / Clan ID (numbers only).");
+            $("ma-guild").focus();
+            return null;
+        }
+        return {guild: guild, region: region};
+    }
+
+    async function refreshDashboard(){
+        try{ await loadMe(); }catch(e){}
+        for(var i = 0; i < 10 && typeof _loadingBots !== "undefined" && _loadingBots; i++){
+            await new Promise(function(r){ setTimeout(r, 300); });
+        }
+        try{ await loadBots(); }catch(e){}
+        try{ populateGuilds(); }catch(e){}
+    }
+
+    async function run(payload){
+        if(busy) return;
+        busy = true;
+        hideResult();
+        setBusy(true, payload.accounts.length > 1 ? "Importing " + payload.accounts.length + " accounts..." : "Adding...");
+        var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+        var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, TIMEOUT_MS) : null;
+        var outcome = null;
+        try{
+            var init = {
+                method: "POST",
+                credentials: "include",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify(payload)
+            };
+            if(ctrl) init.signal = ctrl.signal;
+            var res = await fetch(ENDPOINT, init);
+            var data = null;
+            try{ data = await res.json(); }catch(e){ data = null; }
+            outcome = handleResponse(res, data, payload);
+        }catch(e){
+            var aborted = e && e.name === "AbortError";
+            showResult("err", aborted
+                ? "The request timed out. The server may still be working - check your guild list before retrying."
+                : "Network error - could not reach the server. Check your connection and try again.");
+            toast(aborted ? "Request timed out" : "Network error", "error");
+        }finally{
+            if(timer) clearTimeout(timer);
+        }
+        if(outcome && outcome.ok){
+            if(outcome.clear) clearForm();
+            setBtn(activeBtn(), "fa-spinner", "Refreshing guilds...");
+            await refreshDashboard();
+        }
+        busy = false;
+        setBusy(false);
+    }
+
+    function addManual(){
+        if(busy) return;
+        var t = readTarget();
+        if(!t) return;
+        var uid = $("ma-uid").value.trim();
+        var pw = $("ma-pass").value;
+        if(!/^\d{4,20}$/.test(uid)){
+            showResult("err", "Enter a valid numeric UID.");
+            $("ma-uid").focus();
+            return;
+        }
+        if(!pw.trim()){
+            showResult("err", "Enter the account password.");
+            $("ma-pass").focus();
+            return;
+        }
+        run({guild_id: t.guild, region: t.region, accounts: [{uid: uid, password: pw}]});
+    }
+
+    function importJson(){
+        if(busy) return;
+        var t = readTarget();
+        if(!t) return;
+        if(!parsed.valid.length){
+            showResult("err", "Choose a JSON file that contains at least one valid account.");
+            return;
+        }
+        run({
+            guild_id: t.guild,
+            region: t.region,
+            accounts: parsed.valid.map(function(a){ return {uid: a.uid, password: a.password}; })
+        });
+    }
+
+    /* ---------- JSON file handling ---------- */
+    function pick(o, names){
+        var keys = Object.keys(o);
+        for(var i = 0; i < keys.length; i++){
+            if(names.indexOf(keys[i].toLowerCase()) !== -1) return o[keys[i]];
+        }
+        return undefined;
+    }
+    function analyze(list, fileName){
+        var seen = {};
+        var valid = [], invalid = [], dupes = 0;
+        list.forEach(function(item, i){
+            var row = i + 1;
+            if(!item || typeof item !== "object" || Array.isArray(item)){
+                invalid.push({row: row, reason: "Not an account object"});
+                return;
+            }
+            var uidRaw = pick(item, ["uid", "id"]);
+            var pwRaw = pick(item, ["password", "pass", "pwd"]);
+            var uid = (typeof uidRaw === "string" || typeof uidRaw === "number") ? String(uidRaw).trim() : "";
+            var pw = (typeof pwRaw === "string" || typeof pwRaw === "number") ? String(pwRaw) : "";
+            if(!uid){ invalid.push({row: row, reason: "Missing uid"}); return; }
+            if(!/^\d{4,20}$/.test(uid)){ invalid.push({row: row, reason: "uid \"" + uid.slice(0, 24) + "\" is not a valid numeric UID"}); return; }
+            if(!pw.trim()){ invalid.push({row: row, reason: "Missing password for uid " + uid}); return; }
+            if(seen[uid]){ dupes++; return; }
+            seen[uid] = true;
+            valid.push({uid: uid, password: pw});
+        });
+        parsed = {fileName: fileName, valid: valid, invalid: invalid, dupes: dupes};
+    }
+    function resetParsed(){ parsed = {fileName: "", valid: [], invalid: [], dupes: 0}; }
+    function fileMsg(text){
+        var m = $("ma-file-msg");
+        if(text){ m.className = "msg err"; m.textContent = text; }
+        else { m.className = "msg"; m.textContent = ""; }
+    }
+    function resetFile(){
+        fileTok++;
+        $("ma-file").value = "";
+        resetParsed();
+        renderJson();
+    }
+    function readText(file){
+        return new Promise(function(resolve, reject){
+            var r = new FileReader();
+            r.onload = function(){ resolve(String(r.result || "")); };
+            r.onerror = function(){ reject(r.error || new Error("read failed")); };
+            r.readAsText(file);
+        });
+    }
+    async function onFile(file){
+        hideResult();
+        fileMsg("");
+        if(!file){ resetFile(); return; }
+        var tok = ++fileTok;
+        resetParsed();
+        renderJson();
+        if(!/\.json$/i.test(file.name)){ resetFile(); fileMsg("Please choose a .json file."); return; }
+        if(file.size > MAX_FILE_BYTES){ resetFile(); fileMsg("File is too large (max 5 MB)."); return; }
+        var text;
+        try{ text = await readText(file); }
+        catch(e){ if(tok === fileTok){ resetFile(); fileMsg("Could not read that file."); } return; }
+        if(tok !== fileTok) return;
+        text = text.replace(/^\uFEFF/, "");
+        var data;
+        try{ data = JSON.parse(text); }
+        catch(e){ resetFile(); fileMsg("Invalid JSON: " + (e && e.message ? e.message : "the file could not be parsed")); return; }
+        var list = Array.isArray(data) ? data : (data && Array.isArray(data.accounts) ? data.accounts : null);
+        if(!list){ resetFile(); fileMsg('Unsupported format. Use [ {"uid": "...", "password": "..."} ] or { "accounts": [ ... ] }.'); return; }
+        if(!list.length){ resetFile(); fileMsg("The file contains no accounts."); return; }
+        analyze(list, file.name);
+        renderJson();
+        if(!parsed.valid.length) fileMsg("No valid accounts found. Each entry needs a numeric uid and a password.");
+    }
+
+    function renderJson(){
+        var has = !!parsed.fileName;
+        $("ma-fileinfo").hidden = !has;
+        $("ma-summary").hidden = !has;
+        var n = parsed.valid.length;
+        if(has){
+            $("ma-fname").textContent = parsed.fileName;
+            var det = $("ma-detect");
+            det.textContent = n + " valid account" + (n === 1 ? "" : "s") + " detected";
+            det.className = "ma-detect" + (n ? "" : " zero");
+            var chips = $("ma-chips");
+            chips.textContent = "";
+            chips.appendChild(el("span", "ma-chip ok", "Valid " + n));
+            chips.appendChild(el("span", "ma-chip " + (parsed.invalid.length ? "bad" : ""), "Invalid " + parsed.invalid.length));
+            if(parsed.dupes) chips.appendChild(el("span", "ma-chip warn", "Duplicates in file " + parsed.dupes));
+            var wrap = $("ma-invalid-wrap");
+            wrap.hidden = !parsed.invalid.length;
+            if(parsed.invalid.length){
+                $("ma-invalid-sum").textContent = "Show " + parsed.invalid.length + " invalid entr" + (parsed.invalid.length === 1 ? "y" : "ies");
+                var ul = $("ma-invalid-list");
+                ul.textContent = "";
+                parsed.invalid.slice(0, 100).forEach(function(r){
+                    var li = el("li");
+                    li.appendChild(el("b", "", "Row " + r.row));
+                    li.appendChild(el("span", "", r.reason));
+                    ul.appendChild(li);
+                });
+                if(parsed.invalid.length > 100){
+                    var more = el("li");
+                    more.appendChild(el("span", "", "+ " + (parsed.invalid.length - 100) + " more not shown"));
+                    ul.appendChild(more);
+                }
+            }
+        }
+        var btn = $("ma-import-btn");
+        setBtn(btn, "fa-file-import", n ? "Import " + n + " Account" + (n === 1 ? "" : "s") : "Import Accounts");
+        btn.disabled = busy || !n;
+    }
+
+    function clearForm(){
+        $("ma-uid").value = "";
+        $("ma-pass").value = "";
+        $("ma-pass").type = "password";
+        $("ma-eye").innerHTML = '<i class="fa-solid fa-eye"></i>';
+        $("ma-eye").setAttribute("aria-label", "Show password");
+        fileMsg("");
+        resetFile();
+    }
+
+    /* ---------- guild quick-pick (from the existing guild list) ---------- */
+    var pickSig = "";
+    function populateGuilds(){
+        var sel = $("ma-pick");
+        var list = (typeof currentClans !== "undefined" && Array.isArray(currentClans)) ? currentClans : [];
+        var seen = {}, opts = [];
+        list.forEach(function(t){
+            var id = String(t.clan_id || t.guild_id || "");
+            if(!id || seen[id]) return;
+            seen[id] = true;
+            opts.push({id: id, region: String(t.region || ""), name: String(t.clan_name || "")});
+        });
+        var sig = JSON.stringify(opts);
+        if(sig === pickSig) return;
+        pickSig = sig;
+        $("ma-pick-wrap").hidden = opts.length === 0;
+        sel.textContent = "";
+        var first = document.createElement("option");
+        first.value = "";
+        first.textContent = "Select a guild...";
+        sel.appendChild(first);
+        opts.forEach(function(o){
+            var op = document.createElement("option");
+            op.value = o.id;
+            op.setAttribute("data-region", o.region);
+            op.textContent = (o.name && !/^Guild\s+\d+$/i.test(o.name) ? o.name + " - " : "") + o.id + (o.region ? " (" + o.region + ")" : "");
+            sel.appendChild(op);
+        });
+    }
+
+    /* ---------- events ---------- */
+    function setMode(m){
+        mode = m;
+        var tabs = card.querySelectorAll(".ma-tab");
+        for(var i = 0; i < tabs.length; i++){
+            var on = tabs[i].getAttribute("data-ma") === m;
+            tabs[i].classList.toggle("active", on);
+            tabs[i].setAttribute("aria-selected", on ? "true" : "false");
+        }
+        $("ma-pane-manual").hidden = m !== "manual";
+        $("ma-pane-json").hidden = m !== "json";
+        hideResult();
+    }
+    (function bind(){
+        var tabs = card.querySelectorAll(".ma-tab");
+        for(var i = 0; i < tabs.length; i++){
+            tabs[i].addEventListener("click", function(){ if(!busy) setMode(this.getAttribute("data-ma")); });
+        }
+        $("ma-add-btn").addEventListener("click", addManual);
+        $("ma-import-btn").addEventListener("click", importJson);
+        $("ma-file-clear").addEventListener("click", function(){ if(busy) return; fileMsg(""); hideResult(); resetFile(); });
+        $("ma-file").addEventListener("change", function(){ onFile(this.files && this.files[0]); });
+        $("ma-eye").addEventListener("click", function(){
+            var inp = $("ma-pass");
+            var show = inp.type === "password";
+            inp.type = show ? "text" : "password";
+            this.innerHTML = '<i class="fa-solid ' + (show ? "fa-eye-slash" : "fa-eye") + '"></i>';
+            this.setAttribute("aria-label", show ? "Hide password" : "Show password");
+        });
+        ["ma-uid", "ma-pass"].forEach(function(id){
+            $(id).addEventListener("keydown", function(e){
+                if(e.key === "Enter"){ e.preventDefault(); addManual(); }
+            });
+        });
+        $("ma-guild").addEventListener("input", function(){
+            this.value = this.value.replace(/[^\d]/g, "");
+        });
+        $("ma-pick").addEventListener("change", function(){
+            var opt = this.options[this.selectedIndex];
+            if(!opt || !opt.value) return;
+            $("ma-guild").value = opt.value;
+            var rg = opt.getAttribute("data-region");
+            var rs = $("ma-region");
+            for(var i = 0; i < rs.options.length; i++){
+                if(rs.options[i].value === rg){ rs.value = rg; break; }
+            }
+        });
+        var drop = $("ma-drop");
+        ["dragenter", "dragover"].forEach(function(ev){
+            drop.addEventListener(ev, function(e){ e.preventDefault(); if(!busy) drop.classList.add("drag"); });
+        });
+        ["dragleave", "dragend"].forEach(function(ev){
+            drop.addEventListener(ev, function(){ drop.classList.remove("drag"); });
+        });
+        drop.addEventListener("drop", function(e){
+            e.preventDefault();
+            drop.classList.remove("drag");
+            if(busy) return;
+            var files = e.dataTransfer && e.dataTransfer.files;
+            if(!files || !files.length) return;
+            try{ $("ma-file").files = files; }catch(err){}
+            onFile(files[0]);
+        });
+    })();
+
+    /* keep the guild quick-pick in sync whenever the existing guild list reloads */
+    if(typeof loadBots === "function"){
+        var _origLoadBots = loadBots;
+        loadBots = async function(){
+            var r = await _origLoadBots.apply(this, arguments);
+            try{ populateGuilds(); }catch(e){}
+            return r;
+        };
+    }
+    populateGuilds();
+    renderJson();
+})();
+
 loadMe().then(()=>{ loadBots(); checkNotices(); });
 </script>
 
@@ -2293,42 +2891,6 @@ loadMe().then(()=>{ loadBots(); checkNotices(); });
 
     go(0);
   } catch(e) { console.error("Telegram verification gate",e); }
-})();
-</script>
-<script>
-(function(){
-  const $ = id => document.getElementById(id);
-  window.submitManualAccounts = async function(importFile){
-    const msg=$("manual-account-msg"), btn=$(importFile?"manual-import-btn":"manual-add-btn");
-    const clan_id=$("manual-clan").value.trim(), region=$("manual-region").value;
-    if(!clan_id){msg.textContent="Enter a Guild / Clan ID first.";return;}
-    let accounts=[];
-    if(importFile){
-      const file=$("manual-json-file").files[0];
-      if(!file){msg.textContent="Choose an accounts.json file first.";return;}
-      try{
-        const parsed=JSON.parse(await file.text());
-        accounts=Array.isArray(parsed)?parsed:(Array.isArray(parsed.accounts)?parsed.accounts:[]);
-      }catch(e){msg.textContent="Invalid JSON file. Please select a valid accounts.json.";return;}
-      if(!accounts.length){msg.textContent="No account list found. Expected a JSON array containing uid and password fields.";return;}
-    }else{
-      const uid=$("manual-uid").value.trim(), password=$("manual-password").value.trim();
-      if(!uid||!password){msg.textContent="Enter both UID and password.";return;}
-      accounts=[{uid,password}];
-    }
-    btn.disabled=true; msg.textContent="Adding accounts and starting bots...";
-    try{
-      const response=await fetch("/api/user/accounts/import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({region,clan_id,accounts})});
-      const result=await response.json();
-      if(!response.ok||!result.ok) throw new Error(result.error||"Could not add accounts.");
-      msg.textContent=result.message+" Groups: "+result.groups+".";
-      $("manual-uid").value=""; $("manual-password").value="";
-      $("manual-json-file").value="";
-      if(typeof manualRefresh==="function") manualRefresh();
-      if(typeof loadTeams==="function") loadTeams();
-    }catch(e){msg.textContent=e.message||"Import failed.";}
-    finally{btn.disabled=false;}
-  };
 })();
 </script>
 </body>
