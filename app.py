@@ -101,7 +101,7 @@ os.makedirs(TEMPLATES_DIR, exist_ok=True)
 os.makedirs(ASSETS_DIR, exist_ok=True)
 
 TOKEN_CACHE_TTL = 21600
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "AFRIDI?")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "JXE")
 
 # Battle Royale Configuration (Strictly BR Mode)
 BR_MODE_ID = 1
@@ -2981,67 +2981,6 @@ async def api_account_add(request):
         return aiohttp.web.json_response({"status": "error", "error": str(e)})
 
 
-async def api_user_accounts_import(request):
-    """Add user-supplied guest accounts manually or from the accounts.json format."""
-    session = _current_user(request)
-    if not session or session.get("is_admin"):
-        return aiohttp.web.json_response({"ok": False, "error": "User login required"}, status=401)
-    try:
-        body = await request.json()
-        region = str(body.get("region") or "BD").strip().upper()
-        clan_id = str(body.get("clan_id") or body.get("guild_id") or "").strip()
-        if not clan_id or not clan_id.isdigit():
-            return aiohttp.web.json_response({"ok": False, "error": "A numeric Guild / Clan ID is required"})
-        raw_accounts = body.get("accounts")
-        if raw_accounts is None:
-            raw_accounts = [{"uid": body.get("uid"), "password": body.get("password")}]
-        if not isinstance(raw_accounts, list) or not raw_accounts:
-            return aiohttp.web.json_response({"ok": False, "error": "No accounts found in the submitted data"})
-        cleaned, seen = [], set()
-        existing = set()
-        for team in load_all_team_files():
-            for item in team.get("accounts", []):
-                existing.add(str(item.get("uid") or "").strip())
-                existing.add(str(item.get("account_id") or "").strip())
-        for item in raw_accounts:
-            if not isinstance(item, dict):
-                continue
-            uid = str(item.get("uid") or item.get("UID") or "").strip()
-            password = str(item.get("password") or item.get("Password") or item.get("pass") or "").strip()
-            if not uid or not password or uid in seen or uid in existing:
-                continue
-            seen.add(uid)
-            cleaned.append({"uid": uid, "account_id": uid, "password": password,
-                            "nickname": str(item.get("nickname") or f"JXE_{uid[-4:]}")})
-        if not cleaned:
-            return aiohttp.web.json_response({"ok": False, "error": "No valid new accounts found. Check UID/password and duplicates."})
-        cfg = load_app_settings()
-        max_squads = max(1, int(cfg.get("max_squads_per_user", 2)))
-        current_squads = count_user_active_squads(session["username"])
-        slots = max(0, (max_squads - current_squads) * 4)
-        if slots <= 0:
-            return aiohttp.web.json_response({"ok": False, "error": f"Squad limit reached ({current_squads}/{max_squads})."})
-        if len(cleaned) > slots:
-            return aiohttp.web.json_response({"ok": False, "error": f"Your remaining capacity is {slots} account(s); submitted {len(cleaned)}."})
-        created_groups = []
-        for offset in range(0, len(cleaned), 4):
-            batch = cleaned[offset:offset + 4]
-            group_id = save_team_file(clan_id, region, batch, owner_username=session["username"])
-            created_groups.append(group_id)
-            for account in batch:
-                uid, password = account["uid"], account["password"]
-                task = asyncio.create_task(br_engine.account_loop_guest(
-                    uid, password, region_override=region, clan_override=clan_id, group_id=group_id
-                ))
-                bot_state.account_workers[uid] = task
-                bot_state.update_status(uid, "CONNECTING", 0)
-        bot_state.log(f"[MANUAL IMPORT] {len(cleaned)} account(s) added for {session['username']}", "success")
-        return aiohttp.web.json_response({"ok": True, "added": len(cleaned), "groups": len(created_groups),
-                                          "group_ids": created_groups, "message": f"Added and started {len(cleaned)} account(s)."})
-    except Exception as e:
-        return aiohttp.web.json_response({"ok": False, "error": str(e)})
-
-
 async def api_account_delete(request):
     try:
         body = await request.json()
@@ -3275,6 +3214,173 @@ def count_user_active_squads(username: str) -> int:
         except Exception:
             continue
     return total
+
+
+
+MANUAL_GUILD_JOIN_API = "https://danger-guild-management-web.vercel.app/join"
+
+
+async def _manual_join_guild(guild_id: str, uid: str, password: str):
+    """Join an existing player account to a guild using the supplied guild service."""
+    timeout = aiohttp.ClientTimeout(total=20)
+    params = {"guild_id": guild_id, "uid": uid, "password": password}
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        async with session.get(MANUAL_GUILD_JOIN_API, params=params) as response:
+            try:
+                payload = await response.json(content_type=None)
+            except Exception:
+                payload = (await response.text())[:500]
+            if response.status == 200:
+                return True, payload
+            return False, f"HTTP {response.status}: {payload}"
+
+
+async def api_user_manual_accounts(request):
+    """Add up to four existing player accounts, from form fields or JSON import."""
+    user_session = _current_user(request)
+    if not user_session:
+        return aiohttp.web.json_response({"ok": False, "error": "Not logged in"}, status=401)
+
+    if bot_state.creating:
+        return aiohttp.web.json_response({
+            "ok": False, "error": "Another squad operation is running. Please wait."
+        }, status=409)
+
+    try:
+        body = await request.json()
+    except Exception:
+        return aiohttp.web.json_response({"ok": False, "error": "Invalid request body"}, status=400)
+
+    guild_id = str(body.get("guild_id") or body.get("clan_id") or "").strip()
+    region = str(body.get("region") or "BD").strip().upper()
+    raw_accounts = body.get("accounts")
+    if raw_accounts is None:
+        raw_accounts = [{
+            "uid": body.get("uid"),
+            "password": body.get("password"),
+        }]
+
+    if not guild_id:
+        return aiohttp.web.json_response({"ok": False, "error": "Guild / Clan ID is required"}, status=400)
+    if not isinstance(raw_accounts, list) or not raw_accounts:
+        return aiohttp.web.json_response({"ok": False, "error": "No accounts supplied"}, status=400)
+    if len(raw_accounts) > 4:
+        return aiohttp.web.json_response({"ok": False, "error": "Maximum 4 accounts can be added at once"}, status=400)
+
+    # Normalize and validate the uploaded JSON structure.
+    normalized = []
+    seen = set()
+    for index, item in enumerate(raw_accounts, start=1):
+        if not isinstance(item, dict):
+            return aiohttp.web.json_response({"ok": False, "error": f"Account {index}: expected an object"}, status=400)
+        uid = str(item.get("uid") or item.get("user_id") or "").strip()
+        password = str(item.get("password") or item.get("pass") or "").strip()
+        if not uid or not password:
+            return aiohttp.web.json_response({"ok": False, "error": f"Account {index}: UID and password are required"}, status=400)
+        if uid in seen:
+            continue
+        seen.add(uid)
+        normalized.append({"uid": uid, "password": password})
+
+    if not normalized:
+        return aiohttp.web.json_response({"ok": False, "error": "No valid unique accounts found"}, status=400)
+
+    username = str(user_session.get("username") or "").strip().lower()
+    cfg = load_app_settings()
+    squad_limit = int(cfg.get("max_squads_per_user", 2))
+    if count_user_active_squads(username) >= squad_limit:
+        return aiohttp.web.json_response({
+            "ok": False,
+            "error": f"Squad limit reached ({squad_limit}). Delete an existing squad first."
+        }, status=409)
+
+    # Prevent re-importing accounts already attached to this user's squads.
+    existing_uids = set()
+    for team in load_all_team_files():
+        if str(team.get("owner_username") or "").strip().lower() != username:
+            continue
+        existing_uids.update(str(a.get("uid") or "").strip() for a in team.get("accounts", []))
+    duplicates = [a["uid"] for a in normalized if a["uid"] in existing_uids]
+    if duplicates:
+        return aiohttp.web.json_response({
+            "ok": False, "error": "These accounts are already added: " + ", ".join(duplicates)
+        }, status=409)
+
+    bot_state.creating = True
+    joined_accounts = []
+    failed_accounts = []
+    try:
+        for account in normalized:
+            try:
+                joined, detail = await _manual_join_guild(guild_id, account["uid"], account["password"])
+                if joined:
+                    joined_accounts.append(account)
+                else:
+                    failed_accounts.append({"uid": account["uid"], "error": str(detail)[:400]})
+            except asyncio.TimeoutError:
+                failed_accounts.append({"uid": account["uid"], "error": "Guild join request timed out"})
+            except Exception as exc:
+                failed_accounts.append({"uid": account["uid"], "error": str(exc)[:400]})
+
+        if not joined_accounts:
+            return aiohttp.web.json_response({
+                "ok": False,
+                "error": "No account could join the Guild.",
+                "added": 0,
+                "failed": failed_accounts
+            }, status=502)
+
+        # Save the group first so it is visible in the user's dashboard immediately.
+        team_accounts = [{
+            "uid": a["uid"],
+            "password": a["password"],
+            "account_id": a["uid"],
+            "nickname": f"Player_{a['uid'][-4:]}",
+            "jwt_token": "",
+            "server_url": "",
+            "functional_addrs": "",
+            "informational_addrs": "",
+            "server_time": int(time.time()),
+            "manual": True,
+        } for a in joined_accounts]
+
+        group_id = save_team_file(guild_id, region, team_accounts, owner_username=username)
+
+        # Launch each manually supplied account through the existing guest account worker.
+        for account in joined_accounts:
+            uid = account["uid"]
+            task = asyncio.create_task(
+                br_engine.account_loop_guest(
+                    uid, account["password"], region_override=region,
+                    clan_override=guild_id, group_id=group_id
+                )
+            )
+            bot_state.account_workers[uid] = task
+
+        users = load_users()
+        user_record = users.get(username)
+        if user_record is not None:
+            user_record.setdefault("guilds", []).append({
+                "guild_id": guild_id,
+                "clan_id": guild_id,
+                "count": len(joined_accounts),
+                "region": region,
+                "manual": True,
+                "group_id": group_id,
+                "at": time.time(),
+            })
+            save_users(users)
+
+        return aiohttp.web.json_response({
+            "ok": True,
+            "message": f"{len(joined_accounts)} account(s) joined and were added.",
+            "group_id": group_id,
+            "added": len(joined_accounts),
+            "failed": failed_accounts,
+            "total": len(normalized),
+        })
+    finally:
+        bot_state.creating = False
 
 
 async def api_start_guild(request):
@@ -4463,7 +4569,6 @@ def create_web_app() -> aiohttp.web.Application:
     # Account and Squad APIs
     app.router.add_post("/api/create_team", api_create_team)
     app.router.add_post("/api/account/add", api_account_add)
-    app.router.add_post("/api/user/accounts/import", api_user_accounts_import)
     app.router.add_post("/api/account/delete", api_account_delete)
     app.router.add_post("/api/account/refresh", api_account_refresh)
     app.router.add_post("/api/account/pause", api_account_pause)
@@ -4484,6 +4589,7 @@ def create_web_app() -> aiohttp.web.Application:
     app.router.add_post("/api/auth/telegram/confirm", api_telegram_confirm)
     app.router.add_post("/api/user/redeem", api_redeem)
     app.router.add_post("/api/user/start_guild", api_start_guild)
+    app.router.add_post("/api/user/manual_accounts", api_user_manual_accounts)
     app.router.add_post("/api/user/change_password", api_change_password)
     app.router.add_get("/api/user/squad_info", api_squad_info)
     app.router.add_get("/api/user/history", api_history)
