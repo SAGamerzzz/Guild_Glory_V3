@@ -535,6 +535,28 @@ button.dtl-btn.accent{color:var(--accent-2);background:rgba(255,181,71,.1);borde
             </button>
         </div>
 
+        <div class="card" id="manual-account-card">
+            <div class="card-head"><div class="card-ic"><i class="fa-solid fa-user-plus"></i></div><div class="card-title">Manual Account Add</div></div>
+            <div class="launch-caption"><i class="fa-solid fa-circle-info"></i><span>Add guest accounts yourself or import an accounts.json file. Accounts will be saved to your Guild list and started automatically.</span></div>
+            <div class="form-grid-3">
+                <div class="field"><label>Region</label><select id="manual-region">
+                    <option value="BD">BD - Bangladesh</option><option value="IND">IND - India</option>
+                    <option value="ID">ID - Indonesia</option><option value="ME">ME - Middle East</option>
+                    <option value="PK">PK - Pakistan</option><option value="VN">VN - Vietnam</option>
+                    <option value="TH">TH - Thailand</option><option value="BR">BR - Brazil</option><option value="NA">NA - North America</option>
+                </select></div>
+                <div class="field"><label>Guild / Clan ID</label><input id="manual-clan" type="text" inputmode="numeric" placeholder="Enter Guild ID"></div>
+                <div class="field"><label>Account UID</label><input id="manual-uid" type="text" inputmode="numeric" placeholder="Enter account UID"></div>
+            </div>
+            <div class="field"><label>Account Password</label><input id="manual-password" type="text" autocomplete="off" placeholder="Enter account password"></div>
+            <button type="button" class="launch-btn" id="manual-add-btn" onclick="submitManualAccounts(false)"><i class="fa-solid fa-plus"></i> Add Account</button>
+            <div style="height:12px"></div>
+            <div class="field"><label>Import accounts.json</label><input id="manual-json-file" type="file" accept=".json,application/json"></div>
+            <button type="button" class="launch-btn" id="manual-import-btn" onclick="submitManualAccounts(true)"><i class="fa-solid fa-file-import"></i> Import JSON & Start Accounts</button>
+            <div class="msg" id="manual-account-msg" role="status" aria-live="polite"></div>
+            <div class="lf-note" style="margin-top:10px"><i class="fa-solid fa-shield-halved"></i><span>Maximum account capacity follows your Admin-configured squad limit. Duplicate UIDs are skipped.</span></div>
+        </div>
+
         <div class="card">
             <div class="groups-head">
                 <div class="gh-l"><div class="card-ic"><i class="fa-solid fa-folder-open"></i></div>
@@ -2271,6 +2293,42 @@ loadMe().then(()=>{ loadBots(); checkNotices(); });
 
     go(0);
   } catch(e) { console.error("Telegram verification gate",e); }
+})();
+</script>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  window.submitManualAccounts = async function(importFile){
+    const msg=$("manual-account-msg"), btn=$(importFile?"manual-import-btn":"manual-add-btn");
+    const clan_id=$("manual-clan").value.trim(), region=$("manual-region").value;
+    if(!clan_id){msg.textContent="Enter a Guild / Clan ID first.";return;}
+    let accounts=[];
+    if(importFile){
+      const file=$("manual-json-file").files[0];
+      if(!file){msg.textContent="Choose an accounts.json file first.";return;}
+      try{
+        const parsed=JSON.parse(await file.text());
+        accounts=Array.isArray(parsed)?parsed:(Array.isArray(parsed.accounts)?parsed.accounts:[]);
+      }catch(e){msg.textContent="Invalid JSON file. Please select a valid accounts.json.";return;}
+      if(!accounts.length){msg.textContent="No account list found. Expected a JSON array containing uid and password fields.";return;}
+    }else{
+      const uid=$("manual-uid").value.trim(), password=$("manual-password").value.trim();
+      if(!uid||!password){msg.textContent="Enter both UID and password.";return;}
+      accounts=[{uid,password}];
+    }
+    btn.disabled=true; msg.textContent="Adding accounts and starting bots...";
+    try{
+      const response=await fetch("/api/user/accounts/import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({region,clan_id,accounts})});
+      const result=await response.json();
+      if(!response.ok||!result.ok) throw new Error(result.error||"Could not add accounts.");
+      msg.textContent=result.message+" Groups: "+result.groups+".";
+      $("manual-uid").value=""; $("manual-password").value="";
+      $("manual-json-file").value="";
+      if(typeof manualRefresh==="function") manualRefresh();
+      if(typeof loadTeams==="function") loadTeams();
+    }catch(e){msg.textContent=e.message||"Import failed.";}
+    finally{btn.disabled=false;}
+  };
 })();
 </script>
 </body>
