@@ -2041,48 +2041,64 @@ async def process_account_uid_pass(uid: str, password: str, region_override: Opt
     _BAN_WORDS = ("ban", "suspend", "frozen", "freeze", "terminated", "blocked", "disabled", "restricted")
 
     try:
-        # 1. Grant Token (LEVEL-UP-OUT path with ban check)
+        # 1. Grant OAuth access token using the same JSON API contract as guest_generator.py.
+        # The OAuth access_token is NOT the game JWT; MajorLogin below returns the JWT.
         access_token = open_id = None
         platform = 4
+        grant_url = "https://100067.connect.garena.com/api/v2/oauth/guest/token:grant"
+        grant_headers = {
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "User-Agent": "GarenaMSDK/4.0.44(Redmi Note 12 Pro;Android 13;bn;BD;app 1.132.21 2019121229;)",
+            "X-GA-SV": "1794926872",
+            "ReleaseVersion": "OB55",
+        }
+        grant_data = {
+            "uid": int(uid) if str(uid).isdigit() else str(uid),
+            "password": password,
+            "client_id": 100067,
+            "client_secret": HEX_KEY,
+            "client_type": 2,
+            "response_type": "token",
+        }
         cli = _get_app_http_client()
-        if True:
-            hdrs_grant = {
-                "Host": "100067.connect.garena.com",
-                "User-Agent": "Dalvik/2.1.0 (Linux; U; Android 12; SM-G998B Build/SP1A.210812.016)",
-                "Content-Type": "application/x-www-form-urlencoded",
-                "Accept-Encoding": "gzip, deflate, br",
-                "Connection": "close",
-            }
-            grant_data = {
-                "uid": str(uid),
-                "password": password,
-                "response_type": "token",
-                "client_type": "2",
-                "client_secret": HEX_KEY,
-                "client_id": "100067",
-            }
-            for attempt in range(4):
-                resp = await cli.post("https://100067.connect.garena.com/oauth/guest/token/grant", headers=hdrs_grant, data=grant_data)
-                if resp.status_code == 403:
+        for attempt in range(4):
+            try:
+                resp = await cli.post(
+                    grant_url,
+                    headers=grant_headers,
+                    json=grant_data,
+                    timeout=aiohttp.ClientTimeout(total=15),
+                )
+                if resp.status == 403:
                     return "BANNED"
-                if resp.status_code == 200:
-                    rj = resp.json()
-                    open_id = rj.get("open_id")
-                    access_token = rj.get("access_token")
-                    platform = rj.get("platform", 4)
+                try:
+                    rj = await resp.json(content_type=None)
+                except Exception:
+                    rj = {}
+                token_data = rj.get("data") if isinstance(rj, dict) and isinstance(rj.get("data"), dict) else rj
+                if resp.status == 200 and isinstance(token_data, dict):
+                    open_id = token_data.get("open_id")
+                    access_token = token_data.get("access_token")
+                    platform = token_data.get("platform", 4)
                     if open_id and access_token:
                         break
-                    ec = rj.get("error_code") or rj.get("code") or rj.get("errno")
-                    em = str(rj.get("error_message") or rj.get("msg") or "").lower()
-                    if (ec in _BAN_CODES) or any(w in em for w in _BAN_WORDS):
-                        return "BANNED"
-                if resp.status_code == 429:
+                ec = (rj.get("error_code") or rj.get("code") or rj.get("errno")) if isinstance(rj, dict) else None
+                em = str((rj.get("error_message") or rj.get("msg") or "") if isinstance(rj, dict) else "").lower()
+                if (ec in _BAN_CODES) or any(w in em for w in _BAN_WORDS):
+                    return "BANNED"
+                if resp.status == 429:
                     await asyncio.sleep(1.5 * (attempt + 1))
                     continue
-                await asyncio.sleep(0.4)
+            except asyncio.TimeoutError:
+                pass
+            except Exception as grant_exc:
+                bot_state.log(f"OAuth token grant failed for {uid}: {grant_exc}", "warning")
+            await asyncio.sleep(0.4 * (attempt + 1))
 
-            if not (open_id and access_token):
-                return None
+        if not (open_id and access_token):
+            bot_state.log(f"OAuth access-token grant failed for {uid}; no JWT can be requested.", "error")
+            return None
 
             # 2. Persistent Device + MajorLogin & GetLoginData Payloads
             dev = _get_device_for_uid(str(uid))
@@ -3330,25 +3346,92 @@ async def api_user_manual_accounts(request):
                 "failed": failed_accounts
             }, status=502)
 
-        # Save the group first so it is visible in the user's dashboard immediately.
+        # Exchange credentials for OAuth access_token, then obtain the actual game JWT
+        # from MajorLogin before adding the account to the live bot group.
+        authenticated_accounts = []
+        for account in joined_accounts:
+            uid = account["uid"]
+            auth_data = await process_account_uid_pass(uid, account["password"], region)
+            if not isinstance(auth_data, dict) or not auth_data.get("token"):
+                failed_accounts.append({
+                    "uid": uid,
+                    "error": "Guild join succeeded, but OAuth/MajorLogin did not return a game JWT."
+                })
+                continue
+
+            account.update(auth_data)
+            authenticated_accounts.append(account)
+
+        if not authenticated_accounts:
+            return aiohttp.web.json_response({
+                "ok": False,
+                "error": "Accounts joined the Guild, but none received a valid game JWT.",
+                "added": 0,
+                "failed": failed_accounts,
+                "total": len(normalized),
+            }, status=502)
+
         team_accounts = [{
             "uid": a["uid"],
             "password": a["password"],
-            "account_id": a["uid"],
-            "nickname": f"Player_{a['uid'][-4:]}",
-            "jwt_token": "",
-            "server_url": "",
-            "functional_addrs": "",
-            "informational_addrs": "",
-            "server_time": int(time.time()),
+            "account_id": str(a.get("account_id") or a["uid"]),
+            "nickname": str(a.get("nickname") or f"Player_{a['uid'][-4:]}"),
+            "jwt_token": str(a.get("token") or ""),
+            "access_token": str(a.get("access_token") or ""),
+            "server_url": str(a.get("server_url") or ""),
+            "functional_addrs": str(a.get("functional_addrs") or ""),
+            "informational_addrs": str(a.get("informational_addrs") or ""),
+            "aes_ak": a.get("aes_ak").hex() if isinstance(a.get("aes_ak"), (bytes, bytearray)) else str(a.get("aes_ak") or ""),
+            "iv_i": a.get("iv_i").hex() if isinstance(a.get("iv_i"), (bytes, bytearray)) else str(a.get("iv_i") or ""),
+            "server_time": int(a.get("server_time") or time.time()),
+            "level": int(a.get("level") or 1),
+            "exp": int(a.get("exp") or 0),
+            "region": str(a.get("region") or region).upper(),
             "manual": True,
-        } for a in joined_accounts]
+        } for a in authenticated_accounts]
 
         group_id = save_team_file(guild_id, region, team_accounts, owner_username=username)
 
-        # Launch each manually supplied account through the existing guest account worker.
-        for account in joined_accounts:
+        # Seed the same token cache shape used by the project's startup loader,
+        # then launch the existing BR engine worker.
+        for account, team_account in zip(authenticated_accounts, team_accounts):
             uid = account["uid"]
+            aes_key = account.get("aes_ak") or AES_KEY
+            aes_iv = account.get("iv_i") or AES_IV
+            if isinstance(aes_key, str):
+                try: aes_key = bytes.fromhex(aes_key)
+                except Exception: aes_key = AES_KEY
+            if isinstance(aes_iv, str):
+                try: aes_iv = bytes.fromhex(aes_iv)
+                except Exception: aes_iv = AES_IV
+            cached_entry = {
+                "uid": uid,
+                "password": account["password"],
+                "account_id": team_account["account_id"],
+                "nickname": team_account["nickname"],
+                "region": region,
+                "level": team_account["level"],
+                "exp": team_account["exp"],
+                "likes": int(account.get("likes") or 0),
+                "token": team_account["jwt_token"],
+                "server_url": team_account["server_url"],
+                "functional_addrs": team_account["functional_addrs"],
+                "informational_addrs": team_account["informational_addrs"],
+                "access_token": team_account["access_token"],
+                "auth_type": "guest",
+                "auth_uid": uid,
+                "auth_password": account["password"],
+                "release_version": "OB55",
+                "client_version": "1.132.21",
+                "aes_ak": aes_key,
+                "iv_i": aes_iv,
+                "server_time": team_account["server_time"],
+            }
+            cache_set(uid, cached_entry)
+            try:
+                br_engine.cache_set(uid, cached_entry)
+            except Exception:
+                pass
             task = asyncio.create_task(
                 br_engine.account_loop_guest(
                     uid, account["password"], region_override=region,
