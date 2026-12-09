@@ -4650,7 +4650,6 @@ def create_web_app() -> aiohttp.web.Application:
     app.router.add_post("/api/logs/clear", api_logs_clear)
 
     # Account and Squad APIs
-    app.router.add_post("/api/create_team", api_create_team)
     app.router.add_post("/api/account/add", api_account_add)
     app.router.add_post("/api/account/delete", api_account_delete)
     app.router.add_post("/api/account/refresh", api_account_refresh)
@@ -4672,7 +4671,6 @@ def create_web_app() -> aiohttp.web.Application:
     app.router.add_post("/api/auth/telegram/confirm", api_telegram_confirm)
     app.router.add_post("/api/user/redeem", api_redeem)
     app.router.add_post("/api/user/start_guild", api_start_guild)
-    app.router.add_post("/api/user/manual_accounts", api_user_manual_accounts)
     app.router.add_post("/api/user/change_password", api_change_password)
     app.router.add_get("/api/user/squad_info", api_squad_info)
     app.router.add_get("/api/user/history", api_history)
